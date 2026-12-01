@@ -508,6 +508,32 @@
     filter:sepia(.35) brightness(1.25)}
   #ovSlide #slImg.dev{opacity:1;filter:none;transition:opacity .5s ease-out,filter .9s ease-in-out}
 
+  /* ---------- v38 今天頁的功能方塊：顯影、一句話 ---------- */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 22px}
+  .tiles.one{grid-template-columns:1fr}
+  .tile{position:relative;border-radius:var(--r-card);min-height:96px;display:flex;flex-direction:column;transition:transform .38s var(--spring),box-shadow .2s}
+  .tile .tmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 14px 44px;-webkit-tap-highlight-color:transparent}
+  .tile .tmain:disabled{cursor:default}
+  .tile:has(.tmain:active:not(:disabled)){transform:scale(.97)}
+  .tile svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;margin-bottom:4px}
+  .tile b{font-size:15px;font-weight:600;letter-spacing:.06em}
+  .tile .ts{font-size:12px;line-height:1.5;opacity:.82}
+  .tile .tbtn{position:absolute;right:10px;bottom:10px;all:unset;position:absolute;right:10px;bottom:10px;cursor:pointer;font-size:13px;font-weight:600;padding:6px 14px;border-radius:var(--r-pill);
+    -webkit-tap-highlight-color:transparent;transition:transform .38s var(--spring)}
+  .tile .tbtn:active{transform:scale(.94);transition-duration:.08s}
+  .tile.hot::after{content:'';position:absolute;right:12px;top:12px;width:9px;height:9px;border-radius:50%;background:#F2B544;box-shadow:0 0 0 3px rgba(242,181,68,.25)}
+  .tile.open{box-shadow:0 0 0 2px currentColor inset}
+  /* 顯影：暗房的深紅棕 */
+  .t-dev{background:#6E3428;color:#FBEFE6;box-shadow:0 6px 16px rgba(80,30,20,.22)}
+  .t-dev .tbtn{background:rgba(251,239,230,.16);color:#FBEFE6;box-shadow:inset 0 0 0 1px rgba(251,239,230,.35)}
+  .t-dev.open{box-shadow:0 6px 16px rgba(80,30,20,.22),0 0 0 2px #FBEFE6 inset}
+  /* 一句話：霧藍（從別人那裡來的，用冷色跟自己的紀錄分開） */
+  .t-peer{background:#C9D6DC;color:#24363F;box-shadow:0 6px 16px rgba(40,60,70,.12)}
+  .t-peer .tbtn{background:#24363F;color:#F1F5F7}
+  .t-peer.open{box-shadow:0 6px 16px rgba(40,60,70,.12),0 0 0 2px #24363F inset}
+  .tpanel{margin:-8px 0 22px}
+  .tpanel.agent-sec{margin-top:-8px}
+
   @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -784,7 +810,7 @@ function viewToday(){
   const top=st==='now'
     ?`<button class="moment now" data-act="cap" data-theme="daily" data-moment="1"><p class="t">現在</p><div class="s">留下此刻</div></button>`
     :`<div class="row" style="margin:8px 0 22px"><button class="btn fill wide capmain" data-act="cap">留下此刻</button></div>${st==='done'?'<p class="small muted" style="margin:-12px 0 18px">今天的時刻，留下了。</p>':''}`;
-  return `${notices()}${top}${peerSec()}${habitSec()}${list.map(entryRow).join('')}${agentSec()}`;
+  return `${notices()}${top}${habitSec()}${featHTML()}${list.map(entryRow).join('')}`;
 }
 function entryRow(e){
   const line=e.line?esc(e.line):'', meta=`${fmtTime(e.ts)} · ${esc(themeName(e.theme))}${e.late?' · 晚了一點':''}`;
@@ -918,8 +944,8 @@ async function peerSync(force){
   }catch(err){ console.error('peer inbox',err) }
 }
 const PRX={felt:'有被陪伴到',notfit:'不太適合',report:'檢舉'};
-function peerSec(){
-  const p=S.peer||{items:[],request:null,stats:null}; if(!peerOn()) return '<div id="peerSec"></div>';
+function peerCards(){
+  const p=S.peer||{items:[],request:null,stats:null}; if(!peerOn()) return '';
   const today=dkey(new Date());
   const show=(p.items||[]).filter(x=>!x.reaction||dkey(new Date(x.reactedLocal||x.at))===today).slice(0,2);
   let out=show.map(x=>{
@@ -932,10 +958,24 @@ function peerSec(){
   const rq=p.request;
   if(rq&&rq.status==='nomatch'&&!S.peerWait) out+=`<div class="paper peer"><p class="phead">還沒有同樣處境的留言。要收一句來自不同處境的話嗎？</p>
     <div class="fb"><button class="btn" data-act="pwiden" data-id="${rq.id}">好</button><button class="btn" data-act="pwait">再等等</button></div></div>`;
-  else if(rq&&rq.status==='waiting'&&rq.day===today&&!show.length) out+=`<p class="small muted pwait">明天會送來一句話。</p>`;
-  if(!out&&consent()&&S.settings.peerAsked!==today&&S.entries.some(e=>e.date===today)) out=`<button class="link pask" data-act="peeropen">今天想收到一句話嗎？</button>`;
-  return `<div id="peerSec">${out}</div>`;
+  return out;
 }
+function peerTile(){
+  if(!peerOn()) return '';
+  const p=S.peer||{items:[],request:null}, today=dkey(new Date()), rq=p.request;
+  const unread=(p.items||[]).filter(x=>!x.reaction).length, nomatch=rq&&rq.status==='nomatch'&&!S.peerWait;
+  const shotToday=S.entries.some(e=>e.date===today), canAsk=consent()&&S.settings.peerAsked!==today&&shotToday&&!(rq&&rq.day===today);
+  const st=unread?'有一句話給你':nomatch?'還沒有同樣處境的留言':rq&&rq.status==='waiting'&&rq.day===today?'明天會送來':canAsk?'今天想收到一句話嗎':!shotToday?'今天拍一張，就能要一句':'明天可以再要一句';
+  const has=!!peerCards();
+  return `<div class="tile t-peer${unread||nomatch?' hot':''}${S.peerOpen&&has?' open':''}">
+    <button class="tmain" data-act="peerpanel" ${has?'':'disabled'} aria-expanded="${S.peerOpen&&has?'true':'false'}">${ICON_MAIL}<b>一句話</b><span class="ts">${st}</span></button>${canAsk?`<button class="tbtn" data-act="peeropen">要一句</button>`:''}</div>`;
+}
+function featHTML(){
+  const t=agentTile()+peerTile(); if(!t) return '<div id="peerSec"></div>';
+  const pc=S.peerOpen?peerCards():'';
+  return `<div id="peerSec"><div class="tiles${agentTile()&&peerTile()?'':' one'}">${t}</div>${pc?`<div class="tpanel">${pc}</div>`:''}${agentPanel()}</div>`;
+}
+function peerSec(){ return featHTML() }
 function weekStart(off){ const d=new Date(); d.setHours(0,0,0,0); const wd=(d.getDay()+6)%7; d.setDate(d.getDate()-wd+off*7); return d }
 const DAYC=['一','二','三','四','五','六','日'];
 const todayIdx=()=>(new Date().getDay()+6)%7;
@@ -1075,20 +1115,29 @@ function agentWaitMsg(){
 function agentReady(){ return S.entries.length>=MIN_ENTRIES||spanDays()>=MIN_SPAN_DAYS }   // v35：滿 8 則，或跨 7 天
 function rel(ts){ const h=(Date.now()-ts)/36e5; if(h<1)return'剛剛'; if(h<24)return`${Math.floor(h)} 小時前`; return`${Math.floor(h/24)} 天前` }
 const RX={interesting:'有意思',meh:'普通',wrong:'完全不對',yes:'有這回事',no:'不是這樣'};
-function agentSec(){
-  if(!aiOn()) return '';
-  const can=agentCan(), ready=agentReady();
-  const prints=S.agentLog.slice().reverse().map(m=>`<div class="print"${m.id===S.freshId?' data-fresh':''}>
+function agentPrints(){
+  return S.agentLog.slice().reverse().map(m=>`<div class="print"${m.id===S.freshId?' data-fresh':''}>
     <p class="txt">${esc(m.text)}</p>
     <div class="when">${new Date(m.ts).getMonth()+1}月${new Date(m.ts).getDate()}日</div>
     <div class="fb">${m.reaction?`<span class="chosen">你說：${RX[m.reaction]||''}</span>`:
       `<button class="btn" data-act="react" data-id="${m.id}" data-r="interesting">有意思</button><button class="btn" data-act="react" data-id="${m.id}" data-r="meh">普通</button><button class="btn" data-act="react" data-id="${m.id}" data-r="wrong">完全不對</button>`}</div>
     ${m.reply?`<div class="reply">${esc(m.reply)}</div>`:(m.reaction?`<textarea rows="1" placeholder="想補一句的話（可以不寫）" data-reply="${m.id}"></textarea><div style="margin-top:8px"><button class="link" data-act="reply" data-id="${m.id}">送出</button></div>`:'')}
   </div>`).join('');
-  const status=S.busy?'它在看':S.err?S.err:!ready?agentWaitMsg():(S.agentMeta.lastCheck?`上次看：${rel(S.agentMeta.lastCheck)}${S.agentMeta.lastSpoke===false?'，那次沒有想說的。再多記幾天看看。':''}`:'');
-  return `<section class="agent-sec">${prints?`<h2>顯影</h2>${prints}`:''}
-    <div class="agent-foot">${status?`<span class="status" style="font:inherit;color:inherit;margin:0">${esc(status)}</span>`:''}${can&&ready&&!S.busy?`<button class="link" data-act="check">讓它看一次</button>`:''}</div></section>`;
 }
+/* 今天頁的兩個功能方塊：顯影（暗房的深紅棕）、一句話（霧藍）。點方塊展開內容，右下角是動作 */
+const ICON_DEV='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>';
+const ICON_MAIL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="2"/><path d="M4 7l8 6 8-6"/></svg>';
+function agentTile(){
+  if(!aiOn()) return '';
+  const can=agentCan(), ready=agentReady(), last=S.agentLog[S.agentLog.length-1], fresh=!!(last&&!last.reaction);
+  const st=S.busy?'正在看…':S.err?S.err:!ready?`累積中・${S.entries.length}／${MIN_ENTRIES} 則`
+    :fresh?'有新的話':S.agentMeta.lastCheck?(S.agentMeta.lastSpoke===false?'上次看了，沒有想說的':`上次看：${rel(S.agentMeta.lastCheck)}`):'可以看了';
+  const btn=can&&ready&&!S.busy?`<button class="tbtn" data-act="check">看一次</button>`:'';
+  return `<div class="tile t-dev${fresh||S.agentOpen?' hot':''}${S.agentOpen?' open':''}">
+    <button class="tmain" data-act="agentopen" ${S.agentLog.length?'':'disabled'} aria-expanded="${S.agentOpen?'true':'false'}">${ICON_DEV}<b>顯影</b><span class="ts">${esc(st)}</span></button>${btn}</div>`;
+}
+function agentPanel(){ return aiOn()&&S.agentOpen&&S.agentLog.length?`<section class="agent-sec tpanel">${agentPrints()}</section>`:'' }
+function agentSec(){ return '' }   // v38：改成 featHTML() 裡的方塊
 
 /* ---------- 拍下 ---------- */
 let capTimer=null;
@@ -1932,7 +1981,7 @@ async function runAgent(){
     if(out.error==='billing'){ S.err='顯影暫停中：後台的額度用完了，團隊補上後就會恢復。'; S.busy=false; render(); return }
     if(!res.ok||out.error) throw new Error(out.error||('http '+res.status));
     S.agentMeta={lastCheck:Date.now(),lastCount:S.entries.length,lastSpoke:!!(out.speak&&out.text)};
-    if(out.speak&&out.text){ S.freshId=String(Date.now()); S.agentLog.push({id:S.freshId,ts:Date.now(),mode:out.mode||'say',text:String(out.text).trim(),reaction:null,reply:'',obsId:out.obs_id||null}); await kvSet('agentLog',S.agentLog) }
+    if(out.speak&&out.text){ S.agentOpen=true; S.freshId=String(Date.now()); S.agentLog.push({id:S.freshId,ts:Date.now(),mode:out.mode||'say',text:String(out.text).trim(),reaction:null,reply:'',obsId:out.obs_id||null}); await kvSet('agentLog',S.agentLog) }
     await kvSet('agentMeta',S.agentMeta);
   }catch(e){ console.error(e); S.err='它這次沒看清楚。等一下再讓它看一次。' }
   S.busy=false; render();
@@ -1952,6 +2001,8 @@ document.addEventListener('click',async ev=>{
   switch(d.act){
     case 'obgoal':{ const ob=obState(); const h=$('#habit'); if(h) ob.habit=h.value; ob.goal=Number(d.n)||0; document.querySelectorAll('[data-act=obgoal]').forEach(b=>b.classList.toggle('on',b===a)); break }
     case 'hlog': await habitLog(); break;
+    case 'agentopen': S.agentOpen=!S.agentOpen; render(); break;
+    case 'peerpanel': S.peerOpen=!S.peerOpen; { const el=$('#peerSec'); if(el) el.outerHTML=peerSec() } break;
     case 'hphoto':{ if(!S.hJust) break; const r=a.getBoundingClientRect(); S.hLineDraft=(($('#hLine')||{}).value||''); openCap('habit',false,{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); S.cap.attach=S.hJust; S.cap.line=S.hLineDraft; renderCap(); break }
     case 'hline':{ const v=(($('#hLine')||{}).value||'').trim(); const e=S.entries.find(x=>x.id===S.hJust); if(e&&v){ e.line=v.slice(0,40); e.sync='pending'; await putEntry(e); render(); syncSoon(); peerMaybe() } break }
     case 'hreview': openHabitReview(); break;
@@ -2083,7 +2134,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v37';
+const APP_VER='v38';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
