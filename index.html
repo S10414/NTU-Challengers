@@ -503,6 +503,11 @@
   .hphoto:active{transform:scale(.96);transition-duration:.08s}
   .hphoto svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
 
+  /* ---------- v37 播放：一般圖片 + CSS 顯影 ---------- */
+  #ovSlide #slImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;
+    filter:sepia(.35) brightness(1.25)}
+  #ovSlide #slImg.dev{opacity:1;filter:none;transition:opacity .5s ease-out,filter .9s ease-in-out}
+
   @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -1310,31 +1315,36 @@ async function openEntry(id,pt){
   }
 }
 function closeEntry(){ fx.ov.hide($('#ovEntry'),()=>{ if(entryH){ entryH.destroy(); entryH=null } }) }
-let slideT=null, slideList=[], slideI=0, slideH=null, slideGen=0;
+let slideT=null, slideList=[], slideI=0, slideGen=0;
+/* 播放：用一般的 <img> 加 CSS 做顯影（不用 WebGL）。
+   iPhone Safari 上 WebGL 的數量有上限、從 IndexedDB 讀出的原圖網址偶爾第一次讀不到，
+   以前播放第一次常常只剩黑畫面和字；改成一般圖片，讀不到原圖就用縮圖。 */
+function loadSrc(src){ return new Promise(res=>{ if(!src) return res(null); const im=new Image(); im.onload=()=>res(im.naturalWidth?src:null); im.onerror=()=>res(null); im.src=src }) }
 function playWeek(){
   const s=weekStart(S.weekOff), e=new Date(s); e.setDate(s.getDate()+7);
   slideList=S.entries.filter(x=>x.img&&x.ts>=s.getTime()&&x.ts<e.getTime()); if(!slideList.length) return;
   slideI=0; slideGen++;
-  if(slideH){ slideH.destroy(); slideH=null }
   const ovs=$('#ovSlide');
-  ovs.innerHTML=`<div class="in"><div class="bar" id="bar"></div><div class="stage" id="stage"></div>
+  ovs.innerHTML=`<div class="in"><div class="bar" id="bar"></div><div class="stage" id="stage"><img id="slImg" alt=""></div>
     <div class="cap"><p class="line" id="slLine"></p><div class="meta" id="slMeta"></div></div></div>`;
   fx.ov.show(ovs);
-  slideH=fx.photo.mount($('#stage'),{base:[0,0,0],box:()=>({w:innerWidth,h:innerHeight})});
   showSlide();
 }
 async function showSlide(){
   const gen=slideGen, x=slideList[slideI], d=parseD(x.date);
-  await slideH.setImage(await photoURL(x),x.line||'照片');
-  if(gen!==slideGen||!slideH) return;
-  if(!slideH.img&&x.img){ await slideH.setImage(x.img,x.line||'照片'); if(gen!==slideGen||!slideH) return }   // 原圖讀不到就用縮圖
+  const src=(await loadSrc(await photoURL(x)))||(await loadSrc(x.img));
+  if(gen!==slideGen) return;
+  const im=$('#slImg'); if(!im) return;
+  im.classList.remove('dev'); im.alt=x.line||'照片';
+  if(src) im.src=src;
+  void im.offsetWidth;                       // 讓「未顯影」的樣子先生效，動畫才會從頭跑
+  im.classList.add('dev');
   $('#slLine').textContent=x.line||''; $('#slMeta').textContent=`${fmtDate(d)} ${fmtTime(x.ts)} · ${themeName(x.theme)}`;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bar=$('#bar'); if(bar&&!reduce){ bar.style.transition='none'; bar.style.width='0'; requestAnimationFrame(()=>{bar.style.transition='width 2s linear'; bar.style.width='100%'}) }
-  slideH.develop(.9);
   clearTimeout(slideT); slideT=setTimeout(()=>{ slideI++; if(slideI>=slideList.length) closeSlide(); else showSlide() },2000);
 }
-function closeSlide(){ clearTimeout(slideT); slideGen++; fx.ov.hide($('#ovSlide'),()=>{ if(slideH){ slideH.destroy(); slideH=null } }) }
+function closeSlide(){ clearTimeout(slideT); slideGen++; fx.ov.hide($('#ovSlide')) }
 
 /* ---------- 滿版：點格子放大，再點一下縮回原位 ---------- */
 let fullSrc=null;
@@ -2073,7 +2083,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v36';
+const APP_VER='v37';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
