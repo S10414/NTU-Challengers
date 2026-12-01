@@ -508,29 +508,27 @@
     filter:sepia(.35) brightness(1.25)}
   #ovSlide #slImg.dev{opacity:1;filter:none;transition:opacity .5s ease-out,filter .9s ease-in-out}
 
-  /* ---------- v38 今天頁的功能方塊：顯影、一句話 ---------- */
-  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 22px}
-  .tiles.one{grid-template-columns:1fr}
-  .tile{position:relative;border-radius:var(--r-card);min-height:96px;display:flex;flex-direction:column;transition:transform .38s var(--spring),box-shadow .2s}
-  .tile .tmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 14px 44px;-webkit-tap-highlight-color:transparent}
+  /* ---------- v39 今天頁的功能列：顯影、交換一句話（細長的兩列，重要性排在留下此刻和打卡後面） ---------- */
+  .tiles{display:flex;flex-direction:column;gap:8px;margin:0 0 22px}
+  .tile{position:relative;border-radius:var(--r-box);min-height:52px;display:flex;align-items:center;transition:transform .38s var(--spring)}
+  .tile .tmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 14px;-webkit-tap-highlight-color:transparent}
   .tile .tmain:disabled{cursor:default}
-  .tile:has(.tmain:active:not(:disabled)){transform:scale(.97)}
-  .tile svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;margin-bottom:4px}
-  .tile b{font-size:15px;font-weight:600;letter-spacing:.06em}
-  .tile .ts{font-size:12px;line-height:1.5;opacity:.82}
-  .tile .tbtn{position:absolute;right:10px;bottom:10px;all:unset;position:absolute;right:10px;bottom:10px;cursor:pointer;font-size:13px;font-weight:600;padding:6px 14px;border-radius:var(--r-pill);
+  .tile:has(.tmain:active:not(:disabled)){transform:scale(.98)}
+  .tile svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+  .tile b{flex:none;font-size:14px;font-weight:600;letter-spacing:.04em}
+  .tile .ts{min-width:0;font-size:12px;line-height:1.45;opacity:.82}
+  .tile .tbtn{all:unset;flex:none;cursor:pointer;margin-right:10px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:var(--r-pill);
     -webkit-tap-highlight-color:transparent;transition:transform .38s var(--spring)}
   .tile .tbtn:active{transform:scale(.94);transition-duration:.08s}
-  .tile.hot::after{content:'';position:absolute;right:12px;top:12px;width:9px;height:9px;border-radius:50%;background:#F2B544;box-shadow:0 0 0 3px rgba(242,181,68,.25)}
-  .tile.open{box-shadow:0 0 0 2px currentColor inset}
+  .tile.hot .tmain b::after{content:'';display:inline-block;vertical-align:middle;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#F2B544;box-shadow:0 0 0 3px rgba(242,181,68,.25)}
   /* 顯影：暗房的深紅棕 */
-  .t-dev{background:#6E3428;color:#FBEFE6;box-shadow:0 6px 16px rgba(80,30,20,.22)}
+  .t-dev{background:#6E3428;color:#FBEFE6}
   .t-dev .tbtn{background:rgba(251,239,230,.16);color:#FBEFE6;box-shadow:inset 0 0 0 1px rgba(251,239,230,.35)}
-  .t-dev.open{box-shadow:0 6px 16px rgba(80,30,20,.22),0 0 0 2px #FBEFE6 inset}
-  /* 一句話：霧藍（從別人那裡來的，用冷色跟自己的紀錄分開） */
-  .t-peer{background:#C9D6DC;color:#24363F;box-shadow:0 6px 16px rgba(40,60,70,.12)}
+  .t-dev.open{box-shadow:0 0 0 2px #FBEFE6 inset}
+  /* 交換一句話：霧藍（從別人那裡來的，用冷色跟自己的紀錄分開） */
+  .t-peer{background:#C9D6DC;color:#24363F}
   .t-peer .tbtn{background:#24363F;color:#F1F5F7}
-  .t-peer.open{box-shadow:0 6px 16px rgba(40,60,70,.12),0 0 0 2px #24363F inset}
+  .t-peer.open{box-shadow:0 0 0 2px #24363F inset}
   .tpanel{margin:-8px 0 22px}
   .tpanel.agent-sec{margin-top:-8px}
 
@@ -581,7 +579,7 @@ const themeName=k=>(THEMES().find(t=>t.k===k)||{}).n||k;
 /* ---------- 視覺層（fx.js）。沒載入時退回最簡版本，App 照常可用 ---------- */
 const fx=window.FX||{
   ov:{show(el){el.classList.add('show')},hide(el,done){if(!el.classList.contains('show'))return;el.classList.remove('show');done&&done()}},
-  enter(){},develop(){},pulse(){},flow(){},sky(){},calm(){},tilt(){return Promise.resolve(false)},tiltSupported:false,nav(){window.scrollTo(0,0)},
+  enter(){},develop(){},pulse(){},flow(){},sky(){},calm(){},tilt(){return Promise.resolve(false)},tiltSupported:false,nav(){window.scrollTo(0,0)},scrollTo(y){window.scrollTo(0,y)},
   navDot(v){const dot=$('#navdot'),b=document.querySelector(`#tabs button[data-v="${v}"]`);if(!dot||!b||!b.offsetWidth)return false;dot.style.transform=`translateX(${b.offsetLeft+b.offsetWidth/2-2}px)`;return true},
   photo:{mount(host,o){const img=document.createElement('img');img.alt=(o&&o.label)||'照片';host.appendChild(img);return{setImage:async s=>{img.src=s},develop(){},setProg(){},fit(){},destroy(){img.remove()}}}},
   safelight:{mount(){return null}}
@@ -965,10 +963,10 @@ function peerTile(){
   const p=S.peer||{items:[],request:null}, today=dkey(new Date()), rq=p.request;
   const unread=(p.items||[]).filter(x=>!x.reaction).length, nomatch=rq&&rq.status==='nomatch'&&!S.peerWait;
   const shotToday=S.entries.some(e=>e.date===today), canAsk=consent()&&S.settings.peerAsked!==today&&shotToday&&!(rq&&rq.day===today);
-  const st=unread?'有一句話給你':nomatch?'還沒有同樣處境的留言':rq&&rq.status==='waiting'&&rq.day===today?'明天會送來':canAsk?'今天想收到一句話嗎':!shotToday?'今天拍一張，就能要一句':'明天可以再要一句';
+  const st=unread?'你換到一句話了':nomatch?'還在找處境相近的人':rq&&rq.status==='waiting'&&rq.day===today?'已送出，明天會換到一句話':canAsk?'寫一句給別人，明天換一句回來':!shotToday?'今天拍一張後就能交換':'明天可以再交換';
   const has=!!peerCards();
   return `<div class="tile t-peer${unread||nomatch?' hot':''}${S.peerOpen&&has?' open':''}">
-    <button class="tmain" data-act="peerpanel" ${has?'':'disabled'} aria-expanded="${S.peerOpen&&has?'true':'false'}">${ICON_MAIL}<b>一句話</b><span class="ts">${st}</span></button>${canAsk?`<button class="tbtn" data-act="peeropen">要一句</button>`:''}</div>`;
+    <button class="tmain" data-act="peerpanel" ${has?'':'disabled'} aria-expanded="${S.peerOpen&&has?'true':'false'}">${ICON_MAIL}<b>交換一句話</b><span class="ts">${st}</span></button>${canAsk?`<button class="tbtn" data-act="peeropen">寫一句</button>`:''}</div>`;
 }
 function featHTML(){
   const t=agentTile()+peerTile(); if(!t) return '<div id="peerSec"></div>';
@@ -1131,7 +1129,7 @@ function agentTile(){
   if(!aiOn()) return '';
   const can=agentCan(), ready=agentReady(), last=S.agentLog[S.agentLog.length-1], fresh=!!(last&&!last.reaction);
   const st=S.busy?'正在看…':S.err?S.err:!ready?`累積中・${S.entries.length}／${MIN_ENTRIES} 則`
-    :fresh?'有新的話':S.agentMeta.lastCheck?(S.agentMeta.lastSpoke===false?'上次看了，沒有想說的':`上次看：${rel(S.agentMeta.lastCheck)}`):'可以看了';
+    :fresh?'有一則新觀察':S.agentMeta.lastCheck?(S.agentMeta.lastSpoke===false?'上次看了，沒有想說的':`上次看：${rel(S.agentMeta.lastCheck)}`):'可以看了';
   const btn=can&&ready&&!S.busy?`<button class="tbtn" data-act="check">看一次</button>`:'';
   return `<div class="tile t-dev${fresh||S.agentOpen?' hot':''}${S.agentOpen?' open':''}">
     <button class="tmain" data-act="agentopen" ${S.agentLog.length?'':'disabled'} aria-expanded="${S.agentOpen?'true':'false'}">${ICON_DEV}<b>顯影</b><span class="ts">${esc(st)}</span></button>${btn}</div>`;
@@ -1914,6 +1912,7 @@ function viewMonth(){
   const first=monthFirstDate(), firstKey=dkey(first), now=new Date(), today=dkey(now), months=[];
   let y=now.getFullYear(), m=now.getMonth();
   while(y>first.getFullYear()||(y===first.getFullYear()&&m>=first.getMonth())){ months.push([y,m]); if(--m<0){ m=11; y-- } }
+  months.reverse();   // 舊的月份在上面，這個月在最下面（打開時會捲到這個月）
   return months.map(([y,m])=>{
     const lead=(new Date(y,m,1).getDay()+6)%7, n=new Date(y,m+1,0).getDate();
     let cells='<i></i>'.repeat(lead);
@@ -1922,10 +1921,11 @@ function viewMonth(){
       const cls=['mday',c&&'has',es.length&&!c&&'dot',k===today&&'td',off&&'off'].filter(Boolean).join(' ');
       cells+=`<button class="${cls}" data-act="mday" data-date="${k}" ${off?'disabled':''} aria-label="${m+1}月${i}日${es.length?`，${es.length} 則`:''}">${c?`<img src="${c.img}" alt="" loading="lazy">`:''}<span class="dn">${i}</span>${nPh>1?`<span class="mn">${nPh}</span>`:''}</button>`;
     }
-    return `<section class="month"><h2 class="mhead">${y} 年 ${m+1} 月</h2>
+    return `<section class="month${y===now.getFullYear()&&m===now.getMonth()?' now':''}"><h2 class="mhead">${y} 年 ${m+1} 月</h2>
       <div class="mgrid mwk">${DAYC.map(c=>`<span>${c}</span>`).join('')}</div><div class="mgrid">${cells}</div></section>`;
   }).join('');
 }
+function toThisMonth(){ requestAnimationFrame(()=>{ const el=$('.month.now'); if(el) fx.scrollTo(Math.max(0,el.getBoundingClientRect().top+scrollY-70)) }) }
 function openDay(dateKey){
   const D=parseD(dateKey), mon=new Date(D); mon.setDate(D.getDate()-(D.getDay()+6)%7);
   S.weekOff=Math.round((mon.getTime()-weekStart(0).getTime())/(7*864e5)); S.dayIdx=(D.getDay()+6)%7;
@@ -2031,7 +2031,7 @@ document.addEventListener('click',async ev=>{
     case 'onboard':{ const h=($('#habit').value||'健身').trim().slice(0,8)||'健身', ob=obState();
       const intake={v:1,q1:ob.a.q1||null,q2:ob.a.q2||null,q3:ob.a.q3||null,skippedAt:ob.skipped==null?null:ob.skipped,ts:Date.now(),syncedUid:null};
       obClear(); S.onb=null; S.settings={habit:h,since:dkey(new Date()),intake,goal:ob.goal||0}; await kvSet('settings',S.settings); render({enter:true}); sbEnsure(); break }
-    case 'nav': S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); break;
+    case 'nav': S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); if(d.v==='month') toThisMonth(); break;
     case 'install': if(S.installEvt){ S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt=null; render() } break;
     case 'asknotif': try{ S.notif=await Notification.requestPermission() }catch{} render(); break;
     case 'cap':{ const r=a.getBoundingClientRect(); openCap(d.theme||null,d.moment==='1',{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
@@ -2134,7 +2134,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v38';
+const APP_VER='v39';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;

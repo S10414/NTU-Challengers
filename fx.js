@@ -546,6 +546,7 @@
     sky: sky, tilt: tilt, tiltSupported: typeof window.DeviceOrientationEvent !== 'undefined',
     calm: function (on) { calm = !!on; document.documentElement.classList.toggle('calm', calm); if (calm) { A.tiltT = [0, 0]; A.touchA = 0; A.touchHold = false; } A.dirty = true; },
     photo: { mount: mountPhoto },
+    scrollTo: function (y) { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); },
     safelight: { mount: mountSafelight }, sunset: { mount: mountSafelight }
   };
   init();
