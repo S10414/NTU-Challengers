@@ -333,7 +333,10 @@
           resolve();
         };
         img.onload = done; img.onerror = done; img.src = src;
-        if (img.decode) img.decode().then(done, done);   // 兩條路只會有一條真的生效（done 內有保護）
+        // decode() 成功就提早用；失敗不算數，交給 onload／onerror。
+        // iOS Safari 第一次讀大張照片（blob 網址）時，decode() 可能在圖片載好之前就失敗，
+        // 以前失敗也呼叫 done，照片還沒有寬度就被當成「讀不到」，播放第一張變成一片黑。
+        if (img.decode) img.decode().then(done, function () {});
       });
     };
 
