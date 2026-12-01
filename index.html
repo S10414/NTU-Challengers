@@ -508,19 +508,21 @@
     filter:sepia(.35) brightness(1.25)}
   #ovSlide #slImg.dev{opacity:1;filter:none;transition:opacity .5s ease-out,filter .9s ease-in-out}
 
-  /* ---------- v39 今天頁的功能列：顯影、交換一句話（細長的兩列，重要性排在留下此刻和打卡後面） ---------- */
-  .tiles{display:flex;flex-direction:column;gap:8px;margin:0 0 22px}
-  .tile{position:relative;border-radius:var(--r-box);min-height:52px;display:flex;align-items:center;transition:transform .38s var(--spring)}
-  .tile .tmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 14px;-webkit-tap-highlight-color:transparent}
+  /* ---------- v40 今天頁的功能方塊：顯影、交換一句話
+     兩個並排的方塊，但比 v38 低調：矮一點、沒有陰影、字和按鈕小一號，重要性排在留下此刻和打卡後面 ---------- */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 22px}
+  .tiles.one{grid-template-columns:1fr}
+  .tile{position:relative;border-radius:var(--r-box);min-height:78px;display:flex;flex-direction:column;transition:transform .38s var(--spring)}
+  .tile .tmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 12px 38px;-webkit-tap-highlight-color:transparent}
   .tile .tmain:disabled{cursor:default}
-  .tile:has(.tmain:active:not(:disabled)){transform:scale(.98)}
-  .tile svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-  .tile b{flex:none;font-size:14px;font-weight:600;letter-spacing:.04em}
-  .tile .ts{min-width:0;font-size:12px;line-height:1.45;opacity:.82}
-  .tile .tbtn{all:unset;flex:none;cursor:pointer;margin-right:10px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:var(--r-pill);
+  .tile:has(.tmain:active:not(:disabled)){transform:scale(.97)}
+  .tile svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;margin-bottom:3px}
+  .tile b{font-size:13.5px;font-weight:600;letter-spacing:.04em}
+  .tile .ts{font-size:11.5px;line-height:1.45;opacity:.8}
+  .tile .tbtn{all:unset;position:absolute;right:9px;bottom:9px;cursor:pointer;font-size:12px;font-weight:600;padding:4px 11px;border-radius:var(--r-pill);
     -webkit-tap-highlight-color:transparent;transition:transform .38s var(--spring)}
   .tile .tbtn:active{transform:scale(.94);transition-duration:.08s}
-  .tile.hot .tmain b::after{content:'';display:inline-block;vertical-align:middle;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#F2B544;box-shadow:0 0 0 3px rgba(242,181,68,.25)}
+  .tile.hot::after{content:'';position:absolute;right:11px;top:11px;width:7px;height:7px;border-radius:50%;background:#F2B544;box-shadow:0 0 0 3px rgba(242,181,68,.25)}
   /* 顯影：暗房的深紅棕 */
   .t-dev{background:#6E3428;color:#FBEFE6}
   .t-dev .tbtn{background:rgba(251,239,230,.16);color:#FBEFE6;box-shadow:inset 0 0 0 1px rgba(251,239,230,.35)}
@@ -2134,7 +2136,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v39';
+const APP_VER='v40';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
