@@ -281,6 +281,12 @@
   .ob-opt:active{transform:scale(.985)}
   .ob-opt.on{border-color:var(--ink);background:var(--paper)}
   .ob-foot{padding:16px 0 max(22px,env(safe-area-inset-bottom))}
+  /* v42：平板上的三題——標題不動，中間留白約 22%，選項往下排、填滿下半部、平均分高度（單手好按） */
+  @media (min-width:600px){
+    .ob-q .ob-opts{flex:1;margin-top:22dvh;min-height:0}
+    .ob-q .ob-opt{flex:1;display:flex;align-items:center;min-height:56px}
+    .ob-q~.ob-foot{padding-bottom:max(32px,calc(env(safe-area-inset-bottom) + 20px))}
+  }
   .ob-body.auto{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   .ob-foot .btn{border-radius:999px;padding:16px;font-size:16px}
   .ob-foot .btn:disabled{opacity:.3}
@@ -762,7 +768,7 @@ function viewOnboard(){
     label='開始';
   }
   const auto=st>=3&&st<OB_STEPS;   // 說中你 → 換個方式 → 示範：自己往下播，點一下可以快轉
-  return `${top}<div class="ob-body${auto?' auto':''}" ${auto?'data-act="obtap"':''}>${body}</div>
+  return `${top}<div class="ob-body${auto?' auto':''}${st<3?' ob-q':''}" ${auto?'data-act="obtap"':''}>${body}</div>
     ${st===OB_STEPS?`<div class="ob-foot"><button class="btn fill wide" id="obNext" data-act="onboard">開始</button></div>`:'<div class="ob-foot"></div>'}`;
 }
 /* 示範用的小畫面：只是畫出來的，不是真的資料 */
@@ -2210,7 +2216,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v41';
+const APP_VER='v42';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
