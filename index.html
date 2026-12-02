@@ -1225,7 +1225,9 @@ const CAM={
         if(CAM.inApp()){
           msg='這個 App 內建的瀏覽器不能用 Revela 的相機。可以用系統相機、相簿，或改用 Chrome／Safari 打開。'; S.cap.noGUM=true;
           if(/\bLine\//i.test(navigator.userAgent)) S.cap.camExt=location.origin+location.pathname+(location.search?location.search+'&':'?')+'openExternalBrowser=1';
-        }else if(/NotAllowed|Permission|Security/i.test(n)) msg=android?'沒有相機權限。點網址列左邊的圖示 → 權限 → 相機 → 允許，再試一次。':'沒有相機權限。可以到手機設定允許，或用相簿、系統相機。';
+        }else if(/NotAllowed|Permission|Security/i.test(n)) msg=!android?'沒有相機權限。可以到手機設定允許，或用相簿、系統相機。'
+          :/SamsungBrowser/i.test(navigator.userAgent)?'沒有相機權限。Samsung 網際網路：右下角 ≡ → 設定 → 網站與下載 → 網站權限 → 相機，把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Samsung 網際網路 → 權限 → 相機。改好後按「打開相機」。'
+          :'沒有相機權限。Chrome：右上角 ⋮ → 網站控制選項（或 設定 → 網站設定 → 相機），把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Chrome → 權限 → 相機，也要允許。改好後按「打開相機」。';
         else if(/NotReadable|TrackStart/i.test(n)) msg='相機可能正被別的 App 使用。關掉其他用到相機的 App 再試一次，或用系統相機。';
         else if(/NotFound|DevicesNotFound/i.test(n)) msg='找不到相機。可以用相簿或系統相機。';
         else msg='打不開相機。可以用相簿或系統相機。';
@@ -2216,7 +2218,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v42';
+const APP_VER='v43';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
