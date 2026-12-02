@@ -534,13 +534,45 @@
   .tpanel{margin:-8px 0 22px}
   .tpanel.agent-sec{margin-top:-8px}
 
+  /* v41：右側滑出的選單 */
+  .side{position:fixed;inset:0;z-index:60;pointer-events:none;visibility:hidden;transition:visibility 0s .34s}
+  .side.open{pointer-events:auto;visibility:visible;transition:visibility 0s}
+  .side-bd{position:absolute;inset:0;background:rgba(24,16,13,.45);opacity:0;transition:opacity .3s ease}
+  .side.open .side-bd{opacity:1}
+  .side-panel{position:absolute;top:0;right:0;bottom:0;width:68%;max-width:320px;background:#FAF5F0;box-shadow:-10px 0 30px rgba(43,33,28,.18);
+    transform:translateX(100%);transition:transform .34s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;overflow-y:auto;
+    padding:calc(14px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom))}
+  .side.open .side-panel{transform:none}
+  .side-x{all:unset;cursor:pointer;align-self:flex-end;width:36px;height:36px;margin:0 10px 0 0;display:grid;place-items:center;border-radius:50%;font-size:20px;color:var(--ink-2);-webkit-tap-highlight-color:transparent}
+  .side-x:active,.sx:active{background:var(--glass)}
+  .side-acct{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;padding:6px 20px 18px;border-bottom:1px solid var(--line);-webkit-tap-highlight-color:transparent}
+  .side-acct .av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#FAF5F0;font-family:var(--serif);font-size:20px}
+  .side-acct .av.guest{background:#E6D6CC;color:var(--ink-2)}
+  .side-acct .av svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+  .side-acct b{display:block;font-size:15px;font-weight:600;color:var(--ink);word-break:break-all}
+  .side-acct small{display:block;font-size:12px;color:var(--ink-3);margin-top:2px}
+  .side-pop{margin:-6px 16px 10px;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(43,33,28,.14);overflow:hidden}
+  .side-pop button{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:13px 16px;font-size:15px;color:var(--ink)}
+  .side-pop button+button{border-top:1px solid var(--line)}
+  .side-pop button:active{background:var(--glass)}
+  .side-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink);-webkit-tap-highlight-color:transparent}
+  .side-item:active{background:var(--glass)}
+  .side-item small{display:block;font-size:12px;color:var(--ink-3);margin-top:3px}
+  .side-item .chev{color:var(--ink-3);font-style:normal;font-size:20px}
+  .side-ver{margin-top:auto;padding:20px;font-size:12px;color:var(--ink-3)}
+  /* 設定子頁面的頂列 */
+  .shead{display:flex;align-items:center;justify-content:space-between;margin:2px 0 0}
+  .sback{font-size:14px}
+  #studyGrp>:first-child{border-top:0!important;padding-top:0!important;margin-top:0!important}
+  .sx{all:unset;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:20px;color:var(--ink-2);-webkit-tap-highlight-color:transparent}
+  @media (prefers-reduced-motion:reduce){ .side-panel,.side-bd{transition:none} }
   @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="app">
-  <header class="top"><h1>Revela</h1><div class="hr"><span class="date" id="hdate"></span><button class="gear" id="gear" data-act="nav" data-v="settings" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></header>
+  <header class="top"><h1>Revela</h1><div class="hr"><span class="date" id="hdate"></span><button class="gear" id="gear" data-act="menu" aria-label="選單" aria-haspopup="dialog" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></header>
   <main id="view"></main>
   <nav class="tabs" id="tabs">
     <button data-act="nav" data-v="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>今天</button>
@@ -552,6 +584,7 @@
 <div class="ov cap" id="ovCap" data-lenis-prevent><div class="in" id="capBody"></div></div>
 <div class="ov sheet3" id="ovHabit" data-lenis-prevent></div>
 <div class="ov peerov" id="ovPeer" data-lenis-prevent></div>
+<div class="side" id="side" aria-hidden="true"><div class="side-bd" data-act="sideclose"></div><aside class="side-panel" role="dialog" aria-modal="true" aria-label="選單" data-lenis-prevent></aside></div>
 <div class="ov dark" id="ovEntry" data-lenis-prevent></div>
 <div class="ov slide" id="ovSlide" data-lenis-prevent></div>
 <div class="ov full" id="ovFull" data-lenis-prevent></div>
@@ -1676,8 +1709,7 @@ async function syncFeedback(){
 }
 function studyHTML(){
   const c=consent()||{};
-  return `<h3>顯影與研究</h3>
-    ${OPTS.filter(o=>o.k!=='backup').map(o=>optHTML(o,c[o.k],`data-consent="${o.k}"`,false)).join('')}
+  return `${OPTS.filter(o=>o.k!=='backup').map(o=>optHTML(o,c[o.k],`data-consent="${o.k}"`,false)).join('')}
     ${S.studyMsg?`<p class="st">${esc(S.studyMsg)}</p>`:''}
     <div class="linkrow"><button class="link" data-act="consentread">看完整說明</button></div>`;
 }
@@ -1784,7 +1816,7 @@ async function sbVerify(){
   S.bk.msg='確認中…'; refreshBk();
   const {error}=await SB.client.auth.verifyOtp({email:em,token:code,type:mode==='link'?'email_change':'email'});
   if(error){ S.bk.msg=/expired|invalid/i.test(error.message)?'驗證碼不對或過期了，再寄一次。':'沒有成功：'+error.message; refreshBk(); return }
-  S.bk={step:'email',email:'',msg:'',mode:'link'};
+  S.bk={step:'email',email:'',msg:'',mode:'link'}; S.switching=false;
   if(mode==='link'){ try{ const {data}=await SB.client.auth.getUser(); if(data&&data.user) SB.user=data.user }catch{} }
   refreshBk(); render(); syncSoon(200);
 }
@@ -1815,11 +1847,11 @@ function bkHTML(){
   const status=`<p class="st ${SB.err?'err':''}">${isAnon()?'':`${esc(SB.user.email||'')} · `}${esc(st)}</p>`;
   const links=`<div class="linkrow"><button class="link" data-act="sbsync" ${SB.busy?'disabled':''}>立即同步</button>${isAnon()?'':'<button class="link" data-act="sbout">登出</button>'}${sw(false)}</div>`;
   if(isAnon()) return `<h3>備份</h3>${status}
-    <div style="margin:14px 0 4px">${emailForm('綁定 email（選填）','換手機時用來找回照片。')}</div>${links}`;
+    <div style="margin:14px 0 4px">${S.switching?emailForm('登入另一個帳號','輸入那個帳號的 email，會寄驗證碼給你。'):emailForm('綁定 email（選填）','換手機時用來找回照片。')}</div>${links}`;
   return `<h3>備份</h3>${status}${links}`;
 }
 function dataNote(){ return '' }
-function refreshBk(){ const g=$('#bkGrp'); if(g) g.innerHTML=bkHTML(); const n=$('#dataNote'); if(n) n.textContent=dataNote() }
+function refreshBk(){ refreshSide(); const g=$('#bkGrp'); if(g) g.innerHTML=bkHTML(); const n=$('#dataNote'); if(n) n.textContent=dataNote() }
 let syncT=null;
 function syncSoon(ms){ clearTimeout(syncT); syncT=setTimeout(()=>syncAll(),ms==null?600:ms) }
 async function queueDel(id){ if(!SB.client||!bkOn()) return; const l=await kvGet('syncDel')||[]; if(!l.includes(id)){ l.push(id); await kvSet('syncDel',l) } syncSoon() }
@@ -1899,7 +1931,7 @@ window.addEventListener('online',()=>{ sbEnsure(); syncSoon(800) });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&SB.user&&Date.now()-SB.last>60000) syncSoon(1500) });
 
 /* ---------- 設定 ---------- */
-function openSettings(){ if(S.view!=='settings'){ S.view='settings'; render({enter:true,nav:true}); dotView='settings'; fx.nav('settings') } }
+function openSettings(p){ goSetPage(p||S.setPage||'account') }
 /* ---------- 月曆 ----------
    每天一格放那天的照片（優先放時刻那張），最新的月份在最上面。
    點有紀錄的日子 → 跳到「這週」的那一天；點沒拍的過去日子 → 補一張；今天沒拍 → 直接拍 */
@@ -1935,28 +1967,51 @@ function openDay(dateKey){
 }
 /* ---------- 設定 ---------- */
 function swRow(act,label,on,sub){ return `<button class="srow" data-act="${act}" role="switch" aria-checked="${on?'true':'false'}"><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i class="sw ${on?'on':''}"></i></button>` }
+const SET_PAGES={account:'帳號設定',study:'顯影與研究',data:'資料備份與刪除'};
 function viewSettings(){
-  const st=S.settings||{};
-  return `<h2>設定</h2>
+  const st=S.settings||{}, pg=SET_PAGES[S.setPage]?S.setPage:'account';
+  const head=`<div class="shead"><button class="link sback" data-act="menu">‹ 選單</button><button class="sx" data-act="setclose" aria-label="關閉設定">✕</button></div><h2>${SET_PAGES[pg]}</h2>`;
+  if(pg==='account') return head+`
     <section class="sgrp"><h3>記錄</h3>
       <p class="slabel">習慣名稱</p>
       <div class="row2"><input type="text" id="setHabit" maxlength="8" placeholder="習慣名稱" value="${esc(st.habit||'')}"><button class="btn" data-act="setsave">存起來</button></div>
       <p id="setMsg" class="small muted"></p>
       <p class="slabel">節奏</p><div class="chips">${[0,1,2,3,4,5].map(n=>`<button class="chip ${goalN()===n?'on':''}" data-act="goal" data-n="${n}">${n?`每週 ${n} 次`:'隨手記'}</button>`).join('')}</div></section>
-    <section class="sgrp" id="studyGrp">${studyHTML()}</section>
-    <section class="sgrp bk" id="bkGrp">${bkHTML()}</section>
-    <section class="sgrp"><h3>其他</h3><span id="dataNote" hidden></span>
+    <section class="sgrp"><h3>其他</h3>
       ${swRow('peertoggle','一句話交換',peerOn(),'拍完後問你今天想收到什麼，隔天收到另一個人寫的一句話。')}
       ${peerOn()?'<div class="linkrow" style="margin:0 0 10px"><button class="link" data-act="peeropen">現在就要</button></div>':''}
       ${swRow('calm','簡化動畫',!!st.calm)}
-      ${fx.tiltSupported?swRow('tilt','傾斜互動',!!st.tilt):''}
-      <button class="srow" data-act="export"><span><b>匯出紀錄</b><small>存成一個檔案，可以自己保存。</small></span><i class="chev">›</i></button></section>
+      ${fx.tiltSupported?swRow('tilt','傾斜互動',!!st.tilt):''}</section>`;
+  if(pg==='study') return head+`<section class="sgrp" id="studyGrp">${studyHTML()}</section>`;
+  return head+`
+    <section class="sgrp bk" id="bkGrp">${bkHTML()}</section>
+    <section class="sgrp"><h3>匯出紀錄</h3><span id="dataNote" hidden></span>
+      <button class="srow" data-act="export"><span><b>存成一個檔案</b><small>照片和文字打包成一個檔案，可以自己保存。</small></span><i class="chev">›</i></button></section>
     <section class="sgrp danger"><h3>刪除</h3>
       <button class="drow" data-act="reset">清掉手機上的紀錄</button>
       ${SB.client&&SB.user?'<button class="drow" data-act="sbwipe">刪除雲端資料</button>':''}
       <button class="drow" data-act="delacct">刪除帳號</button></section>
     <p class="sver">版本 ${APP_VER}</p>`;
 }
+/* ---------- v41：右側選單 ---------- */
+const ICON_USER='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>';
+function signedIn(){ return !!(SB.user&&!isAnon()&&SB.user.email) }
+function sideHTML(){
+  const me=signedIn(), em=me?SB.user.email:'';
+  const acct=me
+    ?`<button class="side-acct" data-act="acctmenu" aria-expanded="${S.acctPop?'true':'false'}"><span class="av">${esc(em[0].toUpperCase())}</span><span><b>${esc(em.split('@')[0])}</b><small>${esc(em)}</small></span></button>
+      ${S.acctPop?'<div class="side-pop"><button data-act="sbout">登出</button><button data-act="acctswitch">切換帳號</button></div>':''}`
+    :`<button class="side-acct" data-act="acctlogin"><span class="av guest">${ICON_USER}</span><span><b>訪客</b><small>點擊登入／綁定帳號</small></span></button>`;
+  const item=(k,sub)=>`<button class="side-item" data-act="setpage" data-p="${k}"><span>${SET_PAGES[k]}<small>${sub}</small></span><i class="chev">›</i></button>`;
+  return `<button class="side-x" data-act="sideclose" aria-label="關閉選單">✕</button>${acct}
+    ${item('account','習慣、節奏、一句話交換、動畫')}${item('study','顯影、參與研究')}${item('data','備份、匯出、刪除')}
+    <p class="side-ver">Revela ${APP_VER}</p>`;
+}
+function openSide(){ S.acctPop=false; const p=$('#side .side-panel'); p.innerHTML=sideHTML(); const sd=$('#side'); sd.classList.add('open'); sd.setAttribute('aria-hidden','false'); $('#gear').setAttribute('aria-expanded','true'); setTimeout(()=>{ const x=p.querySelector('.side-x'); x&&x.focus({preventScroll:true}) },60) }
+function closeSide(){ const sd=$('#side'); if(!sd.classList.contains('open')) return; sd.classList.remove('open'); sd.setAttribute('aria-hidden','true'); $('#gear').setAttribute('aria-expanded','false'); S.acctPop=false }
+function refreshSide(){ const sd=$('#side'); if(sd&&sd.classList.contains('open')) sd.querySelector('.side-panel').innerHTML=sideHTML() }
+function goSetPage(p){ closeSide(); S.setPage=p; if(S.view!=='settings') S.prevView=S.view; S.view='settings'; render({enter:true,nav:true}); dotView='settings'; fx.nav('settings'); window.scrollTo(0,0) }
+function closeSettings(){ const v=S.prevView&&S.prevView!=='settings'?S.prevView:'today'; S.view=v; render({enter:true,nav:true}); dotView=v; fx.nav(v) }
 
 /* ---------- 顯影：觀察者 ---------- */
 /* 顯影在我們自己的後端（Supabase Edge Function「observe」）執行，金鑰只存在後端 */
@@ -1989,6 +2044,10 @@ async function runAgent(){
   S.busy=false; render();
 }
 
+async function clearLocalRecords(){
+  await clearEntries(); await clearPhotos(); await kvDel('syncDel'); await kvDel('syncUid'); await kvDel('agentLog'); await kvDel('agentMeta'); await kvDel('peer');
+  S.entries=[]; S.agentLog=[]; S.agentMeta={}; S.peer=null; S.hJust=null;
+}
 async function wipeLocal(){
   SB.user=null; SB.anonErr=''; S.studyMsg='';
   await clearEntries(); await clearPhotos(); await kvDel('syncDel'); await kvDel('syncUid'); await kvDel('agentLog'); await kvDel('agentMeta'); await kvDel('settings'); await kvDel('peer'); S.peer=null; S.hJust=null;
@@ -2033,7 +2092,7 @@ document.addEventListener('click',async ev=>{
     case 'onboard':{ const h=($('#habit').value||'健身').trim().slice(0,8)||'健身', ob=obState();
       const intake={v:1,q1:ob.a.q1||null,q2:ob.a.q2||null,q3:ob.a.q3||null,skippedAt:ob.skipped==null?null:ob.skipped,ts:Date.now(),syncedUid:null};
       obClear(); S.onb=null; S.settings={habit:h,since:dkey(new Date()),intake,goal:ob.goal||0}; await kvSet('settings',S.settings); render({enter:true}); sbEnsure(); break }
-    case 'nav': S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); if(d.v==='month') toThisMonth(); break;
+    case 'nav': closeSide(); S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); if(d.v==='month') toThisMonth(); break;
     case 'install': if(S.installEvt){ S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt=null; render() } break;
     case 'asknotif': try{ S.notif=await Notification.requestPermission() }catch{} render(); break;
     case 'cap':{ const r=a.getBoundingClientRect(); openCap(d.theme||null,d.moment==='1',{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
@@ -2069,11 +2128,26 @@ document.addEventListener('click',async ev=>{
     case 'sbverify': sbVerify(); break;
     case 'sbback': S.bk={step:'email',email:S.bk.email,msg:'',mode:'link'}; refreshBk(); break;
     case 'sbsync': syncAll(true); break;
-    case 'sbout':{ if(!confirm('登出之後，這支手機上的紀錄還在，但會暫停備份。要再備份時，到設定重新開啟。')) break; try{ await SB.client.auth.signOut({scope:'local'}) }catch{} await setBackup(false); render(); break }
+    case 'sbout':{ if(!confirm('登出之後，這支手機上的紀錄還在，但會暫停備份。要再備份時，到設定重新開啟。')) break; try{ await SB.client.auth.signOut({scope:'local'}) }catch{} SB.user=null; await setBackup(false); S.acctPop=false; refreshSide(); render(); break }
+    case 'menu': if($('#side').classList.contains('open')) closeSide(); else openSide(); break;
+    case 'sideclose': closeSide(); break;
+    case 'setpage': goSetPage(d.p); break;
+    case 'setclose': closeSettings(); break;
+    case 'acctmenu': S.acctPop=!S.acctPop; refreshSide(); break;
+    case 'acctlogin':{   // 訪客：到「資料備份與刪除」綁定 email（也能登入已經有的帳號）
+      if(!bkOn()) await setBackup(true);
+      goSetPage('data'); setTimeout(()=>{ const i=$('#bkEmail'); if(i){ i.scrollIntoView({block:'center'}); i.focus({preventScroll:true}) } },450); break }
+    case 'acctswitch':{
+      const pend=S.entries.filter(e=>e.sync!=='done').length;
+      if(!confirm(`切換帳號會先登出，並清掉這支手機上的紀錄（雲端那份還在，之後登入這個帳號就能找回）。${pend?`\n還有 ${pend} 則沒有備份完成，清掉後就找不回來。`:''}\n確定要切換嗎？`)) break;
+      try{ await SB.client.auth.signOut({scope:'local'}) }catch{}
+      SB.user=null; await clearLocalRecords();
+      S.switching=true; S.bk={step:'email',email:'',msg:'',mode:'link'}; await setBackup(true);
+      goSetPage('data'); setTimeout(()=>{ const i=$('#bkEmail'); if(i){ i.scrollIntoView({block:'center'}); i.focus({preventScroll:true}) } },450); break }
     case 'bkoff': await setBackup(false); break;
     case 'bkon': await setBackup(true); break;
     case 'sbretry': SB.anonErr=''; sbEnsure(); break;
-    case 'bkhint': S.settings=Object.assign({},S.settings,{hintSeen:true}); await kvSet('settings',S.settings); if(d.go==='1') openSettings(); render(); break;
+    case 'bkhint': S.settings=Object.assign({},S.settings,{hintSeen:true}); await kvSet('settings',S.settings); if(d.go==='1') openSettings('data'); render(); break;
     case 'sbwipe': sbWipe(); break;
     case 'setsave':{ S.settings=Object.assign({},S.settings,{habit:($('#setHabit').value||'習慣').trim().slice(0,8)||'習慣'});
       await kvSet('settings',S.settings); const m=$('#setMsg'); if(m) m.textContent='存好了。'; break }
@@ -2083,7 +2157,7 @@ document.addEventListener('click',async ev=>{
       await consentSet({backup:$('#cBackup').checked,ai:$('#cAi').checked,research:$('#cResearch').checked});
       S.view='today'; render({enter:true}); await sbEnsure(); if(SB.user) syncStudy(); syncSoon(400); break }
     case 'consentread': S.consentRead=true; render({enter:true}); break;
-    case 'consentback': S.consentRead=false; S.view='settings'; render({enter:true}); break;
+    case 'consentback': S.consentRead=false; S.view='settings'; S.setPage='study'; render({enter:true}); break;
     case 'redeem':{ const v=($('#setCode')||{}).value; if(v&&v.trim()){ S.studyMsg='加入中…'; refreshStudy(); await redeemCode(v) } break }
     case 'delacct':{
       if(!confirm('刪除帳號會把雲端上的照片、紀錄、顯影的觀察和你的帳號一起刪掉，這支手機上的資料也會清空。\n無法復原，確定嗎？')) break;
@@ -2116,7 +2190,7 @@ document.addEventListener('change',async ev=>{
 document.addEventListener('input',ev=>{ if(ev.target.matches('[data-line]')&&S.cap) S.cap.line=ev.target.value });
 $('#ovSlide').addEventListener('click',closeSlide);
 document.addEventListener('keydown',ev=>{
-  if(ev.key==='Escape'){ closeSlide(); closeEntry(); closeFull(); closeSave(); if(S.cap) closeCap(); return }
+  if(ev.key==='Escape'){ closeSide(); closeSlide(); closeEntry(); closeFull(); closeSave(); if(S.cap) closeCap(); return }
   // 這週：方向鍵也能翻（桌面用）
   if(S.view!=='week'||document.querySelector('.ov.show')||/INPUT|TEXTAREA/.test((ev.target||{}).tagName||'')) return;
   const k={ArrowLeft:()=>goDay(S.dayIdx-1),ArrowRight:()=>goDay(S.dayIdx+1),ArrowUp:()=>goWeek(-1),ArrowDown:()=>goWeek(1)}[ev.key];
@@ -2136,7 +2210,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v40';
+const APP_VER='v41';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
