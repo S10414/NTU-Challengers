@@ -584,7 +584,7 @@
   .qline.done{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;margin:0 0 20px;padding:5px 14px 5px 5px;border-radius:var(--r-pill);cursor:pointer;
     background:rgba(217,145,126,.14);box-shadow:inset 0 0 0 1px rgba(217,145,126,.45);-webkit-tap-highlight-color:transparent}
   .qline.done img{flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover}
-  .qtag{all:unset;box-sizing:border-box;display:block;max-width:100%;margin:-4px 0 14px;padding:7px 14px;border-radius:var(--r-pill);font-size:12.5px;color:var(--ink-2);cursor:pointer;
+  .qtag{all:unset;box-sizing:border-box;display:block;max-width:100%;margin:0 0 14px;padding:7px 14px;border-radius:var(--r-pill);font-size:12.5px;color:var(--ink-2);cursor:pointer;
     box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;transition:background-color .2s,color .2s}
   .qtag.on{background:var(--safe);color:#FFF8F2;box-shadow:none}
   .camq{margin:6px 0 0;text-align:center;font-size:13px;color:#FBEFE6;opacity:.9;letter-spacing:.04em}
@@ -639,7 +639,7 @@
   .rfr .rn{left:5px}.rfr .rd{right:5px}
   .rfr.dev .rn,.rfr.dev .rd{opacity:.9}
   .racts{display:flex;justify-content:center;gap:12px;margin-top:26px}
-  .racts[hidden]{display:none}
+  .racts[hidden],.btn[hidden]{display:none}
   .rb{all:unset;cursor:pointer;font-size:14px;font-weight:600;padding:10px 22px;border-radius:var(--r-pill);color:#FBEFE6;box-shadow:inset 0 0 0 1px rgba(251,239,230,.6);transition:transform .38s var(--spring)}
   .rb.fill{background:#FBEFE6;color:#5C2A22;box-shadow:none}
   .rb:active{transform:scale(.95)}
@@ -697,7 +697,9 @@ const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)
 const S={view:'today',entries:[],agentLog:[],agentMeta:{},settings:null,moment:null,cap:null,
          weekOff:0,dayIdx:null,busy:false,err:'',freshId:null,dayKey:dkey(new Date()),installEvt:null,notif:(window.Notification?Notification.permission:'unsupported')};
 const THEMES=()=>[{k:'daily',n:'日常'},{k:'people',n:'身邊的人'},{k:'place',n:'所在之處'},{k:'habit',n:(S.settings&&S.settings.habit)||'習慣'}];
-const themeName=k=>(THEMES().find(t=>t.k===k)||{}).n||k;
+const themeName=k=>k==='prompt'?'小題目':((THEMES().find(t=>t.k===k)||{}).n||k);
+/* 小題目（theme='prompt'）不是四種主題之一；「這週」拍貼機和匯出的四格沒有它的位置，就借「日常」那格放 */
+const inTheme=(x,k)=>x.theme===k||(k==='daily'&&x.theme==='prompt');
 
 /* ---------- 視覺層（fx.js）。沒載入時退回最簡版本，App 照常可用 ---------- */
 const fx=window.FX||{
@@ -929,10 +931,10 @@ function notices(){
 const PROMPTS=['拍一個藍色的東西','拍你現在手邊的東西','拍今天喝的第一杯飲料','拍一道讓你停下來的光','拍你今天走過的一段路','拍一個圓形的東西','拍你現在看出去的樣子，不要調整','拍今天吃的其中一餐','拍窗外','拍你的鞋子','拍一個有字的東西','拍今天的天空','拍你常坐的位置','拍一個很小的東西','拍一個影子','拍今天用最久的東西','拍一個綠色的東西','拍一扇門','拍你包包裡的一樣東西','拍一個讓你想起某個人的東西（不用拍到人）','拍一個舊的東西','拍你現在聽到的聲音是從哪裡來的','拍一個平常不會注意的角落','拍一個反光','拍你現在的桌面','拍一個正在動的東西','拍今天最安靜的地方','拍一個數字','拍回家路上的一樣東西','拍一個讓你覺得舒服的東西'];
 function promptToday(){ const d=new Date(); d.setHours(12,0,0,0); return PROMPTS[Math.floor(d.getTime()/864e5)%PROMPTS.length] }
 function promptShown(){ return !(S.settings&&S.settings.qHide===dkey(new Date())) }
-function promptDone(){ const t=dkey(new Date()); return S.entries.slice().reverse().find(e=>e.date===t&&e.q&&e.img)||null }
+function promptDone(){ const t=dkey(new Date()); return S.entries.slice().reverse().find(e=>e.date===t&&e.theme==='prompt'&&e.img)||null }
 function promptHTML(){
   const done=promptDone();
-  if(done) return `<button class="qline done" data-act="open" data-id="${done.id}"><img src="${done.img}" alt=""><span class="qk">✓ 今天的小題目</span><span class="qt">${esc(done.q)}</span></button>`;
+  if(done) return `<button class="qline done" data-act="open" data-id="${done.id}"><img src="${done.img}" alt=""><span class="qk">✓ 今天的小題目</span><span class="qt">${esc(done.q||promptToday())}</span></button>`;
   return promptShown()?`<div class="qline"><button class="qgo" data-act="qshoot"><span class="qk">今天的小題目</span><span class="qt">${esc(promptToday())}</span><span class="qcam">去拍</span></button><button class="qx" data-act="qhide" aria-label="今天先不看小題目">✕</button></div>`:'';
 }
 function viewToday(){
@@ -944,7 +946,7 @@ function viewToday(){
   return `${notices()}${rollCardHTML()}${top}${habitSec()}${featHTML()}${list.map(entryRow).join('')}`;
 }
 function entryRow(e){
-  const line=e.line?esc(e.line):'', meta=`${fmtTime(e.ts)} · ${esc(themeName(e.theme))}${e.q?' · 小題目':''}${e.late?' · 晚了一點':''}`;
+  const line=e.line?esc(e.line):'', meta=`${fmtTime(e.ts)} · ${esc(themeName(e.theme))}${e.late?' · 晚了一點':''}`;
   if(e.img) return `<div class="entry post${S.justIn===e.id?' justin':''}"><button data-act="open" data-id="${e.id}">
     <div class="ph"><img src="${e.img}" alt="" loading="lazy"></div>
     ${line?`<p class="line">${line}</p>`:''}<div class="meta">${meta}</div>
@@ -1124,7 +1126,7 @@ function weekRange(off){ const s=weekStart(off), e=new Date(s); e.setDate(s.getD
 function weekHasImg(off){ const s=weekStart(off).getTime(), e=s+7*864e5; return S.entries.some(x=>x.img&&x.ts>=s&&x.ts<e) }
 /* 一格：同一天同一主題有多張時，放那天的時刻那張，沒有就放最後一張 */
 function frameHTML(k,t,full){
-  const es=S.entries.filter(x=>x.date===k&&x.theme===t.k);
+  const es=S.entries.filter(x=>x.date===k&&inTheme(x,t.k));
   if(!es.length) return `<button class="frame empty add" data-act="addpast" data-date="${k}" data-theme="${t.k}" aria-label="${esc(t.n)}：補一張照片"><span>${esc(t.n)}</span></button>`;
   const x=es.find(y=>y.moment)||es[es.length-1], n=es.length>1?`<i class="n">${es.length}</i>`:'';
   if(!x.img&&t.k==='habit') return `<button class="frame stamp" data-act="full" data-id="${x.id}" aria-label="${esc(t.n)}，打卡${x.line?'：'+esc(x.line):''}"><span class="st"><i aria-hidden="true"></i><b>${esc(t.n)}</b><small>${k.slice(5).replace('-','.')}</small></span>${n}</button>`;
@@ -1387,7 +1389,7 @@ function renderCap(){
     ${c.img?`<div class="prev"><img src="${c.img}" alt=""></div>
       <div class="again">${pastDay?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
     :`<div class="camrow">${camBtn}<label class="camlab"${pastDay?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
-    ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`<div class="chips">${chips}</div>${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}`}
+    ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}${c.q?'':`<div class="chips">${chips}</div>`}`}
     ${c.theme==='people'?'<p class="capnote">拍到別人之前先問過對方，或避開正臉。</p>':''}
     <input class="line" placeholder="一句話就好。可以不寫。" maxlength="40" value="${esc(c.line)}" data-line="1">
     <button class="btn paper wide" data-act="capsave" ${c.theme?'':'disabled'}>留下</button>
@@ -1467,7 +1469,7 @@ async function saveCap(){
   }else{
     const lib=c.fromLib&&c.shotAt;   // 從相簿選今天拍的照片：時間用拍攝時間，不算今天的時刻
     e={id:String(now.getTime()),ts:lib?c.shotAt:now.getTime(),date:dkey(now),theme:c.theme,line:c.line.trim(),img:c.img,late:lib?false:(Date.now()-c.start)>120000,moment:lib?false:c.moment,backfill:!!lib,tsSrc:lib?'exif':'live',sync:'pending'};
-    if(c.q) e.q=promptToday();   // 小題目：只記在手機上（上傳時只送固定欄位，不會帶到）
+    if(c.q){ e.theme='prompt'; e.q=promptToday() }   // 小題目是自己的主題（會同步）；題目文字只記在手機上
   }
   if(c.full) await putPhoto(e.id,c.full);
   S.entries.push(e); S.entries.sort((a,b)=>a.ts-b.ts); await putEntry(e); closeCap();
@@ -1682,7 +1684,7 @@ function loadImg(src){
   const p=new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src });
   imgCache.set(src,p); return p;
 }
-function pickEntry(k,theme){ const es=S.entries.filter(x=>x.date===k&&x.theme===theme); return es.length?(es.find(y=>y.moment)||es[es.length-1]):null }
+function pickEntry(k,theme){ const es=S.entries.filter(x=>x.date===k&&inTheme(x,theme)); return es.length?(es.find(y=>y.moment)||es[es.length-1]):null }
 function coverDraw(g,im,x,y,w,h){
   const s=Math.max(w/im.width,h/im.height), sw=w/s, sh=h/s;
   g.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,x,y,w,h);
@@ -2422,7 +2424,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v47';
+const APP_VER='v48';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
