@@ -698,8 +698,14 @@ const S={view:'today',entries:[],agentLog:[],agentMeta:{},settings:null,moment:n
          weekOff:0,dayIdx:null,busy:false,err:'',freshId:null,dayKey:dkey(new Date()),installEvt:null,notif:(window.Notification?Notification.permission:'unsupported')};
 const THEMES=()=>[{k:'daily',n:'日常'},{k:'people',n:'身邊的人'},{k:'place',n:'所在之處'},{k:'habit',n:(S.settings&&S.settings.habit)||'習慣'}];
 const themeName=k=>k==='prompt'?'小題目':((THEMES().find(t=>t.k===k)||{}).n||k);
-/* 小題目（theme='prompt'）不是四種主題之一；「這週」拍貼機和匯出的四格沒有它的位置，就借「日常」那格放 */
-const inTheme=(x,k)=>x.theme===k||(k==='daily'&&x.theme==='prompt');
+/* 一天的四格：四種主題各一格；小題目（theme='prompt'）不是四種主題之一，
+   依時間順序放進前三格（日常／身邊的人／所在之處）裡第一個空格，都滿了才疊在日常那格。習慣那格不借。 */
+function dayFrames(k){
+  const th=THEMES(), es=S.entries.filter(x=>x.date===k);
+  const slots=th.map(t=>es.filter(x=>x.theme===t.k));
+  es.filter(x=>x.theme==='prompt').forEach(x=>{ const i=[0,1,2].find(j=>!slots[j].length); slots[i==null?0:i].push(x) });
+  return th.map((t,i)=>({t,es:slots[i].slice().sort((a,b)=>a.ts-b.ts)}));
+}
 
 /* ---------- 視覺層（fx.js）。沒載入時退回最簡版本，App 照常可用 ---------- */
 const fx=window.FX||{
@@ -748,6 +754,7 @@ const clearEntries=async()=>{ try{ await tx('entries','readwrite',s=>s.clear()) 
 async function load(){
   S.settings=await kvGet('settings')||null;
   S.entries=(await allEntries()).sort((a,b)=>a.ts-b.ts);
+  for(const e of S.entries) if(e.q&&e.theme!=='prompt'){ e.theme='prompt'; e.sync='pending'; await putEntry(e) }   // v45–v47 拍的小題目當時存成日常，改回小題目
   S.agentLog=await kvGet('agentLog')||[];
   S.agentMeta=await kvGet('agentMeta')||{};
   S.peer=await kvGet('peer')||null;
@@ -1125,8 +1132,7 @@ function minWeekOff(){
 function weekRange(off){ const s=weekStart(off), e=new Date(s); e.setDate(s.getDate()+6); return `${s.getMonth()+1}/${s.getDate()} – ${e.getMonth()+1}/${e.getDate()}` }
 function weekHasImg(off){ const s=weekStart(off).getTime(), e=s+7*864e5; return S.entries.some(x=>x.img&&x.ts>=s&&x.ts<e) }
 /* 一格：同一天同一主題有多張時，放那天的時刻那張，沒有就放最後一張 */
-function frameHTML(k,t,full){
-  const es=S.entries.filter(x=>x.date===k&&inTheme(x,t.k));
+function frameHTML(k,t,full,es){
   if(!es.length) return `<button class="frame empty add" data-act="addpast" data-date="${k}" data-theme="${t.k}" aria-label="${esc(t.n)}：補一張照片"><span>${esc(t.n)}</span></button>`;
   const x=es.find(y=>y.moment)||es[es.length-1], n=es.length>1?`<i class="n">${es.length}</i>`:'';
   if(!x.img&&t.k==='habit') return `<button class="frame stamp" data-act="full" data-id="${x.id}" aria-label="${esc(t.n)}，打卡${x.line?'：'+esc(x.line):''}"><span class="st"><i aria-hidden="true"></i><b>${esc(t.n)}</b><small>${k.slice(5).replace('-','.')}</small></span>${n}</button>`;
@@ -1137,7 +1143,7 @@ function stripsHTML(off,full){
   const s=weekStart(off), today=dkey(new Date()), now=Date.now();
   return DAYC.map((c,i)=>{
     const d=new Date(s); d.setDate(s.getDate()+i); const k=dkey(d), fut=d.getTime()>now&&k!==today;
-    const frames=THEMES().map(t=>fut?`<div class="frame empty"><span>${esc(t.n)}</span></div>`:frameHTML(k,t,full)).join('');
+    const frames=fut?THEMES().map(t=>`<div class="frame empty"><span>${esc(t.n)}</span></div>`).join(''):dayFrames(k).map(f=>frameHTML(k,f.t,full,f.es)).join('');
     return `<div class="strip ${k===today?'today':''} ${fut?'future':''}" data-i="${i}" aria-label="${d.getMonth()+1}月${d.getDate()}日 週${c}">
       ${frames}<div class="foot"><b>Revela</b><span class="d">${k===today?'今天':fut?'還沒到':`${d.getMonth()+1}.${pad(d.getDate())} ${c}`}</span></div></div>`;
   }).join('');
@@ -1684,7 +1690,7 @@ function loadImg(src){
   const p=new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src });
   imgCache.set(src,p); return p;
 }
-function pickEntry(k,theme){ const es=S.entries.filter(x=>x.date===k&&inTheme(x,theme)); return es.length?(es.find(y=>y.moment)||es[es.length-1]):null }
+function pickEntry(es){ return es.length?(es.find(y=>y.moment)||es[es.length-1]):null }
 function coverDraw(g,im,x,y,w,h){
   const s=Math.max(w/im.width,h/im.height), sw=w/s, sh=h/s;
   g.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,x,y,w,h);
@@ -1726,8 +1732,8 @@ async function stripDraw(g,k,x,y,o){
   const W=o.fw+o.pad*2, H=o.pad+o.fh*4+o.gap*3+o.foot;
   g.save(); if(o.future) g.globalAlpha=.42;
   g.save(); g.shadowColor='rgba(0,0,0,.22)'; g.shadowBlur=o.pad*1.6; g.shadowOffsetY=o.pad*.5; g.fillStyle=EXC.paper; g.fillRect(x,y,W,H); g.restore();
-  const th=THEMES();
-  for(let i=0;i<4;i++) await frameDraw(g,o.future?null:pickEntry(k,th[i].k),th[i].n,x+o.pad,y+o.pad+i*(o.fh+o.gap),o.fw,o.fh,o.fs);
+  const th=THEMES(), df=o.future?null:dayFrames(k);
+  for(let i=0;i<4;i++) await frameDraw(g,df?pickEntry(df[i].es):null,th[i].n,x+o.pad,y+o.pad+i*(o.fh+o.gap),o.fw,o.fh,o.fs);
   const fy=y+o.pad+o.fh*4+o.gap*3+o.foot*.6;
   g.textBaseline='middle'; g.fillStyle=EXC.ink; g.font=`600 ${Math.round(o.foot*.34)}px ${EXSERIF}`;
   g.font=`600 ${Math.round(o.foot*.36)}px ${EXWORD}`; g.fillText('Revela',x+o.pad,fy);
@@ -2424,7 +2430,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v48';
+const APP_VER='v49';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
