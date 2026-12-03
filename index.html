@@ -1469,7 +1469,7 @@ async function windReveal(e){
   const ov=$('#ovWind'), wk=dkey(weekStart(0));
   const prev=S.entries.filter(x=>x.img&&x.date>=wk&&x.id!==e.id).slice(-3);
   const fr=x=>`<div class="wfr">${x?`<img src="${x.img}" alt="">`:''}</div>`;
-  ov.innerHTML=`<div class="wbox"><div class="wfilm"><div class="wtrack" id="wTrack">${prev.length?prev.map(fr).join(''):fr(null)}<div class="wfr new"><img src="${e.img}" alt=""><i></i></div>${fr(null)}</div></div><p class="wt">收進這週的底片了</p></div>`;
+  ov.innerHTML=`<div class="wbox"><div class="wfilm"><div class="wtrack" id="wTrack">${prev.length?prev.map(fr).join(''):fr(null)}<div class="wfr new"><img src="${e.img}" alt=""><i></i></div>${fr(null)}</div></div></div>`;
   ov.classList.add('show');
   const track=$('#wTrack'), items=track.children, newIdx=items.length-2, W=ov.querySelector('.wfilm').clientWidth;
   const at=i=>{ const it=items[i]; return W/2-(it.offsetLeft+it.offsetWidth/2) };
