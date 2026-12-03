@@ -939,7 +939,7 @@ function viewToday(){
   const today=dkey(new Date()), st=sunState();
   const list=S.entries.filter(e=>e.date===today&&!(e.theme==='habit'&&!e.img)).slice().reverse();   // 只點一下的習慣打卡已經在習慣卡片裡
   const top=st==='now'
-    ?`<button class="moment now" data-act="cap" data-theme="daily" data-moment="1"><p class="t">現在</p><div class="s">留下此刻</div></button>`
+    ?`<button class="moment now" data-act="cap" data-theme="daily" data-moment="1"><p class="t">現在</p><div class="s">留下此刻</div></button>${promptHTML()}`
     :`<div class="row" style="margin:8px 0 ${promptShown()||promptDone()?10:22}px"><button class="btn fill wide capmain" data-act="cap">留下此刻</button></div>${promptHTML()}${st==='done'?'<p class="small muted" style="margin:-12px 0 18px">今天的時刻，留下了。</p>':''}`;
   return `${notices()}${rollCardHTML()}${top}${habitSec()}${featHTML()}${list.map(entryRow).join('')}`;
 }
@@ -2422,7 +2422,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v45';
+const APP_VER='v46';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;

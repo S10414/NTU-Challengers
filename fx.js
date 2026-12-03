@@ -380,7 +380,8 @@
     show: function (el, o) {
       o = o || {};
       if (el._hiding) { el._hiding = false; }          // 淡出到一半又打開：計數仍持有，不重複 +1
-      else { ovOpen++; if (lenis) lenis.stop(); }
+      else if (!el.classList.contains('show')) { ovOpen++; }   // 已經開著再 show（例如「再洗一次」）不能重複 +1，否則關掉後頁面一直鎖住
+      if (lenis) lenis.stop();
       el.classList.add('show');
       if (!hasGSAP) return;
       gsap.killTweensOf(el);
