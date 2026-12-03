@@ -574,10 +574,19 @@
   @media (prefers-reduced-motion:reduce){ .side-panel,.side-bd{transition:none} }
   /* ---------- v44 小題目、捲片、限動式播放、沖洗 ---------- */
   /* 小題目 */
-  .qline{display:flex;align-items:center;gap:8px;margin:0 0 20px;padding:8px 10px 8px 14px;border-radius:var(--r-pill);background:rgba(255,250,240,.55);box-shadow:inset 0 0 0 1px var(--line)}
+  .qline{display:flex;align-items:center;gap:4px;margin:0 0 20px;padding:4px 6px 4px 4px;border-radius:var(--r-pill);background:rgba(255,250,240,.6);box-shadow:inset 0 0 0 1px var(--line)}
+  .qline .qgo{all:unset;flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;cursor:pointer;border-radius:var(--r-pill);-webkit-tap-highlight-color:transparent;transition:transform .38s var(--spring)}
+  .qline .qgo:active{transform:scale(.98)}
   .qline .qk{flex:none;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--safe)}
-  .qline .qt{flex:1;min-width:0;font-size:13px;color:var(--ink)}
-  .qline .qx{all:unset;flex:none;cursor:pointer;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-size:11px;color:var(--ink-3)}
+  .qline .qt{flex:1;min-width:0;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qline .qcam{flex:none;font-size:12px;font-weight:600;padding:4px 11px;border-radius:var(--r-pill);background:var(--safe);color:#FFF8F2}
+  .qline .qx{all:unset;flex:none;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:11px;color:var(--ink-3)}
+  .qline.done{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;margin:0 0 20px;padding:5px 14px 5px 5px;border-radius:var(--r-pill);cursor:pointer;
+    background:rgba(217,145,126,.14);box-shadow:inset 0 0 0 1px rgba(217,145,126,.45);-webkit-tap-highlight-color:transparent}
+  .qline.done img{flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover}
+  .qtag{all:unset;box-sizing:border-box;display:block;max-width:100%;margin:-4px 0 14px;padding:7px 14px;border-radius:var(--r-pill);font-size:12.5px;color:var(--ink-2);cursor:pointer;
+    box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;transition:background-color .2s,color .2s}
+  .qtag.on{background:var(--safe);color:#FFF8F2;box-shadow:none}
   .camq{margin:6px 0 0;text-align:center;font-size:13px;color:#FBEFE6;opacity:.9;letter-spacing:.04em}
   /* 捲片 */
   .ov.wind{z-index:90;display:none;place-items:center;background:rgba(46,26,21,0);transition:background-color .3s;cursor:pointer}
@@ -615,7 +624,7 @@
   .rprint.gone{max-height:0;opacity:0;margin-bottom:0;overflow:hidden}
   .rp{width:min(70vw,290px);background:#FBF6EF;padding:8px 8px 30px;box-shadow:0 12px 28px rgba(0,0,0,.3);transform:rotate(-2deg);position:relative}
   .rp img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#E9DCD2;filter:sepia(.9) brightness(1.45) contrast(.55) blur(2px);opacity:.45}
-  .rp img.on{filter:none;opacity:1;transition:filter .7s ease-in-out,opacity .5s ease-out}
+  .rp img.on{filter:none;opacity:1;transition:filter 1.2s ease-in-out,opacity .8s ease-out}
   .rp span{position:absolute;left:10px;right:10px;bottom:7px;text-align:center;font-size:12px;color:#6B5A52;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rnote:empty{display:none}
   .rnote{font-family:var(--serif);font-size:16px;line-height:1.7;text-align:center;margin:0 6px 20px}
@@ -624,7 +633,7 @@
   .rstrip::before,.rstrip::after{content:'';position:absolute;left:0;right:0;height:7px;background:repeating-linear-gradient(90deg,transparent 0 6px,#F1DCCB 6px 12px,transparent 12px 18px);opacity:.65}
   .rstrip::before{top:6px}.rstrip::after{bottom:6px}
   .rfr{all:unset;position:relative;cursor:pointer;aspect-ratio:3/4;border-radius:2px;overflow:hidden;background:#3A2722;-webkit-tap-highlight-color:transparent}
-  .rfr img{width:100%;height:100%;object-fit:cover;display:block;filter:sepia(1) brightness(.5) contrast(.7) blur(.8px);opacity:.55;transition:filter .8s ease-in-out,opacity .6s}
+  .rfr img{width:100%;height:100%;object-fit:cover;display:block;filter:sepia(1) brightness(.5) contrast(.7) blur(.8px);opacity:.55;transition:filter 1.2s ease-in-out,opacity .9s}
   .rfr.dev img{filter:none;opacity:1}
   .rfr .rn,.rfr .rd{position:absolute;bottom:2px;font-family:ui-monospace,Menlo,monospace;font-size:8.5px;color:#F1DCCB;opacity:0;transition:opacity .4s;text-shadow:0 1px 2px rgba(0,0,0,.7)}
   .rfr .rn{left:5px}.rfr .rd{right:5px}
@@ -920,17 +929,22 @@ function notices(){
 const PROMPTS=['拍一個藍色的東西','拍你現在手邊的東西','拍今天喝的第一杯飲料','拍一道讓你停下來的光','拍你今天走過的一段路','拍一個圓形的東西','拍你現在看出去的樣子，不要調整','拍今天吃的其中一餐','拍窗外','拍你的鞋子','拍一個有字的東西','拍今天的天空','拍你常坐的位置','拍一個很小的東西','拍一個影子','拍今天用最久的東西','拍一個綠色的東西','拍一扇門','拍你包包裡的一樣東西','拍一個讓你想起某個人的東西（不用拍到人）','拍一個舊的東西','拍你現在聽到的聲音是從哪裡來的','拍一個平常不會注意的角落','拍一個反光','拍你現在的桌面','拍一個正在動的東西','拍今天最安靜的地方','拍一個數字','拍回家路上的一樣東西','拍一個讓你覺得舒服的東西'];
 function promptToday(){ const d=new Date(); d.setHours(12,0,0,0); return PROMPTS[Math.floor(d.getTime()/864e5)%PROMPTS.length] }
 function promptShown(){ return !(S.settings&&S.settings.qHide===dkey(new Date())) }
-function promptHTML(){ return promptShown()?`<div class="qline"><span class="qk">今天的小題目</span><span class="qt">${esc(promptToday())}</span><button class="qx" data-act="qhide" aria-label="今天先不看小題目">✕</button></div>`:'' }
+function promptDone(){ const t=dkey(new Date()); return S.entries.slice().reverse().find(e=>e.date===t&&e.q&&e.img)||null }
+function promptHTML(){
+  const done=promptDone();
+  if(done) return `<button class="qline done" data-act="open" data-id="${done.id}"><img src="${done.img}" alt=""><span class="qk">✓ 今天的小題目</span><span class="qt">${esc(done.q)}</span></button>`;
+  return promptShown()?`<div class="qline"><button class="qgo" data-act="qshoot"><span class="qk">今天的小題目</span><span class="qt">${esc(promptToday())}</span><span class="qcam">去拍</span></button><button class="qx" data-act="qhide" aria-label="今天先不看小題目">✕</button></div>`:'';
+}
 function viewToday(){
   const today=dkey(new Date()), st=sunState();
   const list=S.entries.filter(e=>e.date===today&&!(e.theme==='habit'&&!e.img)).slice().reverse();   // 只點一下的習慣打卡已經在習慣卡片裡
   const top=st==='now'
     ?`<button class="moment now" data-act="cap" data-theme="daily" data-moment="1"><p class="t">現在</p><div class="s">留下此刻</div></button>`
-    :`<div class="row" style="margin:8px 0 ${promptShown()?10:22}px"><button class="btn fill wide capmain" data-act="cap">留下此刻</button></div>${promptHTML()}${st==='done'?'<p class="small muted" style="margin:-12px 0 18px">今天的時刻，留下了。</p>':''}`;
+    :`<div class="row" style="margin:8px 0 ${promptShown()||promptDone()?10:22}px"><button class="btn fill wide capmain" data-act="cap">留下此刻</button></div>${promptHTML()}${st==='done'?'<p class="small muted" style="margin:-12px 0 18px">今天的時刻，留下了。</p>':''}`;
   return `${notices()}${rollCardHTML()}${top}${habitSec()}${featHTML()}${list.map(entryRow).join('')}`;
 }
 function entryRow(e){
-  const line=e.line?esc(e.line):'', meta=`${fmtTime(e.ts)} · ${esc(themeName(e.theme))}${e.late?' · 晚了一點':''}`;
+  const line=e.line?esc(e.line):'', meta=`${fmtTime(e.ts)} · ${esc(themeName(e.theme))}${e.q?' · 小題目':''}${e.late?' · 晚了一點':''}`;
   if(e.img) return `<div class="entry post${S.justIn===e.id?' justin':''}"><button data-act="open" data-id="${e.id}">
     <div class="ph"><img src="${e.img}" alt="" loading="lazy"></div>
     ${line?`<p class="line">${line}</p>`:''}<div class="meta">${meta}</div>
@@ -1352,7 +1366,7 @@ function renderCap(){
     ov.classList.add('camon');
     $('#capBody').innerHTML=`<div class="camui">
       <div class="bar"><span id="cd" class="cd"></span><span class="ttl">留下此刻</span><button class="x" data-act="capclose" aria-label="關閉">✕</button></div>
-      ${promptShown()?`<p class="camq">小題目・${esc(promptToday())}</p>`:''}
+      ${promptShown()&&!promptDone()?`<p class="camq">小題目・${esc(promptToday())}</p>`:''}
       <div class="vf" id="vf"><video playsinline muted autoplay></video><div class="msg">打開相機中…</div><div class="flash"></div></div>
       <div class="camctl">
         <label class="side" aria-label="從相簿選">${ICON.album}<input type="file" accept="image/*" data-file="lib"></label>
@@ -1373,7 +1387,7 @@ function renderCap(){
     ${c.img?`<div class="prev"><img src="${c.img}" alt=""></div>
       <div class="again">${pastDay?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
     :`<div class="camrow">${camBtn}<label class="camlab"${pastDay?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
-    ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`<div class="chips">${chips}</div>`}
+    ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`<div class="chips">${chips}</div>${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}`}
     ${c.theme==='people'?'<p class="capnote">拍到別人之前先問過對方，或避開正臉。</p>':''}
     <input class="line" placeholder="一句話就好。可以不寫。" maxlength="40" value="${esc(c.line)}" data-line="1">
     <button class="btn paper wide" data-act="capsave" ${c.theme?'':'disabled'}>留下</button>
@@ -1453,6 +1467,7 @@ async function saveCap(){
   }else{
     const lib=c.fromLib&&c.shotAt;   // 從相簿選今天拍的照片：時間用拍攝時間，不算今天的時刻
     e={id:String(now.getTime()),ts:lib?c.shotAt:now.getTime(),date:dkey(now),theme:c.theme,line:c.line.trim(),img:c.img,late:lib?false:(Date.now()-c.start)>120000,moment:lib?false:c.moment,backfill:!!lib,tsSrc:lib?'exif':'live',sync:'pending'};
+    if(c.q) e.q=promptToday();   // 小題目：只記在手機上（上傳時只送固定欄位，不會帶到）
   }
   if(c.full) await putPhoto(e.id,c.full);
   S.entries.push(e); S.entries.sort((a,b)=>a.ts-b.ts); await putEntry(e); closeCap();
@@ -1595,7 +1610,7 @@ async function openRoll(off,replay){
     im.classList.remove('on'); im.src=x.img; cap.textContent=`${d.getMonth()+1}/${d.getDate()}${x.line?'・'+x.line:''}`;
     void im.offsetWidth; im.classList.add('on'); frs[k].classList.add('dev');
     if(k>0&&k%3===0) frs[k].closest('.rstrip').scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});
-    await sleep(reducedMotion()?0:(frs.length>12?520:820));
+    await sleep(reducedMotion()?0:(frs.length>12?1100:1700));
   }
   if(gen===rollGen) rollFinish();
 }
@@ -2304,6 +2319,8 @@ document.addEventListener('click',async ev=>{
     case 'rollskip': rollFinish(); break;
     case 'rollagain': openRoll(rollOff,true); break;
     case 'rollsave': S.weekOff=rollOff; S.exp='week'; closeRoll(); openSave(); break;
+    case 'qshoot':{ const r=a.getBoundingClientRect(); openCap('daily',false,{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); if(S.cap){ S.cap.q=true } break }
+    case 'qtoggle': if(S.cap){ S.cap.q=!S.cap.q; S.cap.line=(($('[data-line]')||{}).value)??S.cap.line; renderCap() } break;
     case 'qhide': await saveSettings({qHide:dkey(new Date())}); render(); break;
     case 'check': runAgent(); break;
     case 'calm':{ await saveSettings({calm:!(S.settings&&S.settings.calm)}); fx.calm(!!S.settings.calm); render(); break }
@@ -2405,7 +2422,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v44';
+const APP_VER='v45';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
