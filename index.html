@@ -2076,15 +2076,18 @@ async function syncAll(manual){
       const {error}=await SB.client.from('entries').delete().eq('user_id',uid).eq('id',id); if(error) throw error;
       dels.splice(dels.indexOf(id),1); await kvSet('syncDel',dels);
     }
-    // 2) 上傳
+    // 2) 上傳：一則失敗就跳過，不擋住其他則，也不擋住下面的還原
+    let failed=0, upErr=null;
     for(const e of S.entries.slice()){
       if(e.sync==='done') continue;
-      let blob=null;
-      if(e.img){ blob=await getPhoto(e.id); if(!blob){ blob=await (await fetch(e.img)).blob() } }   // 舊紀錄沒有原圖，就備份手上最好的那張
-      if(blob){ const {error}=await store.upload(`${uid}/${e.id}.jpg`,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'31536000'}); if(error) throw error }
-      const {error}=await SB.client.from('entries').upsert({user_id:uid,id:e.id,ts:e.ts,date:e.date,theme:e.theme,line:e.line||'',late:!!e.late,moment:!!e.moment,backfill:!!e.backfill,has_photo:!!blob,updated_at:new Date().toISOString()});
-      if(error) throw error;
-      e.sync='done'; await putEntry(e); refreshBk();
+      try{
+        let blob=null;
+        if(e.img){ blob=await getPhoto(e.id); if(!blob){ blob=await (await fetch(e.img)).blob() } }   // 舊紀錄沒有原圖，就備份手上最好的那張
+        if(blob){ const {error}=await store.upload(`${uid}/${e.id}.jpg`,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'31536000'}); if(error) throw error }
+        const {error}=await SB.client.from('entries').upsert({user_id:uid,id:e.id,ts:e.ts,date:e.date,theme:e.theme,line:e.line||'',late:!!e.late,moment:!!e.moment,backfill:!!e.backfill,has_photo:!!blob,updated_at:new Date().toISOString()});
+        if(error) throw error;
+        e.sync='done'; await putEntry(e); refreshBk();
+      }catch(err){ failed++; upErr=err; console.error('sync up',e.id,err) }
     }
     // 3) 還原：雲端有、本機沒有
     const have=new Set(S.entries.map(e=>e.id)), skip=new Set(await kvGet('syncDel')||[]);
@@ -2102,6 +2105,7 @@ async function syncAll(manual){
     }
     if(added){ S.entries.sort((a,b)=>a.ts-b.ts); if(!S.cap) render() }
     SB.last=Date.now(); await kvSet('syncLast',SB.last);
+    if(failed){ SB.err=`有 ${failed} 則還沒備份上去，等一下會自己再試。`; console.error('sync up last',upErr) }
   }catch(err){ console.error('sync',err); SB.err='這次備份沒有成功，等一下會自己再試。' }
   SB.busy=false; refreshBk();
   if(SB.again){ SB.again=false; syncSoon(300) }
@@ -2430,7 +2434,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v49';
+const APP_VER='v50';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;

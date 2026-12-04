@@ -71,9 +71,17 @@ drop trigger if exists entries_quota on public.entries;
 create trigger entries_quota before insert on public.entries for each row execute function public.enforce_entry_quota();
 
 drop policy if exists "photos: insert own" on storage.objects;
+-- v50：數量檢查放進 security definer 函式。直接在 objects 的 policy 裡查 objects 會觸發「infinite recursion detected in policy」，導致所有上傳失敗
+create or replace function public.photo_count_own() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select count(*) from storage.objects o
+  where o.bucket_id = 'photos' and (storage.foldername(o.name))[1] = (select auth.uid())::text
+$$;
+revoke all on function public.photo_count_own() from public, anon;
+grant execute on function public.photo_count_own() to authenticated;
 create policy "photos: insert own" on storage.objects for insert to authenticated
-  with check (bucket_id='photos' and (storage.foldername(name))[1]=(select auth.uid())::text
-    and (select count(*) from storage.objects o where o.bucket_id='photos' and (storage.foldername(o.name))[1]=(select auth.uid())::text) < 6000);
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text
+    and public.photo_count_own() < 6000);
 
 -- 選用：定期清掉 30 天前建立、一直沒綁 email 的匿名帳號（相關資料會一併消失）
 -- delete from auth.users where is_anonymous is true and created_at < now() - interval '30 days';
