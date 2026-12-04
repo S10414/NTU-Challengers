@@ -43,6 +43,10 @@
 
   #app{position:relative;z-index:1;max-width:430px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
   header.top{display:flex;align-items:baseline;justify-content:space-between;padding:max(22px,env(safe-area-inset-top)) 22px 10px}
+  /* v51：頂部固定。實心底色接住背景漸層最上端；往下捲才出現細線與淡陰影 */
+  header.top{position:sticky;top:0;z-index:30;background:var(--sky);
+    padding-top:calc(env(safe-area-inset-top,0px) + 18px);transition:box-shadow .2s ease}
+  header.top.stuck{box-shadow:0 1px 0 rgba(43,33,28,.08),0 6px 14px -10px rgba(43,33,28,.22)}
   header.top h1{font-family:var(--word);font-weight:600;font-size:25px;letter-spacing:.005em;margin:0}
   header.top .date{font-size:13px;color:var(--ink-2)}
   main{flex:1;padding:6px 22px 110px}
@@ -2167,6 +2171,9 @@ function viewMonth(){
       <div class="mgrid mwk">${DAYC.map(c=>`<span>${c}</span>`).join('')}</div><div class="mgrid">${cells}</div></section>`;
   }).join('');
 }
+/* 頁面捲動後，頂部加上細線 */
+(()=>{ let on=false; const f=()=>{ const v=scrollY>4; if(v!==on){ on=v; const h=$('header.top'); h&&h.classList.toggle('stuck',v) } };
+  addEventListener('scroll',f,{passive:true}); f() })();
 function toThisMonth(){ requestAnimationFrame(()=>{ const el=$('.month.now'); if(el) fx.scrollTo(Math.max(0,el.getBoundingClientRect().top+scrollY-70)) }) }
 function openDay(dateKey){
   const D=parseD(dateKey), mon=new Date(D); mon.setDate(D.getDate()-(D.getDay()+6)%7);
@@ -2434,7 +2441,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v50';
+const APP_VER='v51';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
