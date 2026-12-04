@@ -46,6 +46,9 @@
   /* v51：頂部固定。實心底色接住背景漸層最上端；往下捲才出現細線與淡陰影 */
   header.top{position:sticky;top:0;z-index:30;background:var(--sky);
     padding-top:calc(env(safe-area-inset-top,0px) + 18px);transition:box-shadow .2s ease}
+  .btoast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);transform:translate(-50%,8px);z-index:95;pointer-events:none;
+    background:rgba(43,33,28,.86);color:#FAF1E6;font-size:14px;letter-spacing:.03em;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s}
+  .btoast.on{opacity:1;transform:translate(-50%,0)}
   header.top.stuck{box-shadow:0 1px 0 rgba(43,33,28,.08),0 6px 14px -10px rgba(43,33,28,.22)}
   header.top h1{font-family:var(--word);font-weight:600;font-size:25px;letter-spacing:.005em;margin:0}
   header.top .date{font-size:13px;color:var(--ink-2)}
@@ -2427,6 +2430,55 @@ document.addEventListener('keydown',ev=>{
   const k={ArrowLeft:()=>goDay(S.dayIdx-1),ArrowRight:()=>goDay(S.dayIdx+1),ArrowUp:()=>goWeek(-1),ArrowDown:()=>goWeek(1)}[ev.key];
   if(k){ ev.preventDefault(); k() }
 });
+/* ---------- 系統返回鍵（Android 返回鍵／側滑返回） ----------
+   做法：在歷史紀錄裡墊一筆「守門」項目。按返回時瀏覽器只會退掉這一筆、觸發 popstate，
+   由 App 決定要關哪一層，處理完再墊回去。順序：最上層彈窗 → 側邊選單 → 設定子頁／這週／月曆 → 今天。
+   在今天按第一次只提示，2 秒內再按一次才真的離開（這段時間不墊守門項目，讓系統自己關掉）。 */
+const BACK={armed:!!(history.state&&history.state.rv),t:null};
+function backArm(){ if(BACK.armed||BACK.t) return; try{ history.pushState({rv:1},''); BACK.armed=true }catch{} }
+if(fx.ov&&fx.ov.show){ const _show=fx.ov.show; fx.ov.show=function(el,o){ if(el) el._at=performance.now(); backArm(); return _show.call(this,el,o) } }
+document.addEventListener('pointerdown',()=>backArm(),{capture:true,passive:true});   // Chrome 只承認使用者互動過後墊的項目
+function topOv(){ let t=null; document.querySelectorAll('.ov.show').forEach(el=>{ if(!el._hiding&&(!t||(el._at||0)>=(t._at||0))) t=el }); return t }
+function dirtyIn(root){
+  if(!root) return false;
+  return [...root.querySelectorAll('textarea,input:not([type]),input[type=text],input[type=email],input[type=search]')]
+    .some(i=>i.value.trim()&&i.value!==i.defaultValue);
+}
+const LEAVE_MSG='有還沒儲存的內容，確定要離開嗎？';
+const OV_CLOSE={ovCap:()=>closeCap(),ovPeer:()=>{ closePeer(); if(S.view==='today') render() },ovRoll:()=>closeRoll(),
+  ovEntry:()=>closeEntry(),ovSlide:()=>closeSlide(),ovFull:()=>closeFull(),ovSave:()=>closeSave()};
+function backToast(){
+  let t=$('#btoast'); if(!t){ t=document.createElement('div'); t.id='btoast'; t.className='btoast'; t.setAttribute('role','status'); document.body.appendChild(t) }
+  t.textContent='再按一次退出 App'; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2000);
+}
+/* 回傳 true：處理掉了，要墊回守門項目；false：放手讓系統離開 */
+function backStep(){
+  if($('#ovWind').classList.contains('show')) return true;            // 捲片動畫進行中，不動
+  const ov=topOv();
+  if(ov){
+    const dirty=ov.id==='ovCap'?!!(S.cap&&(S.cap.img||(S.cap.line||'').trim())):dirtyIn(ov);
+    if(dirty&&!confirm(ov.id==='ovCap'?'這張還沒留下，確定要離開嗎？':LEAVE_MSG)) return true;
+    (OV_CLOSE[ov.id]||(e=>fx.ov.hide(e)))(ov); return true;
+  }
+  const sd=$('#side');
+  if(sd&&sd.classList.contains('open')){ if(S.acctPop){ S.acctPop=false; refreshSide() } else closeSide(); return true }
+  if(S.settings&&S.view!=='today'){
+    if(dirtyIn($('#view'))&&!confirm(LEAVE_MSG)) return true;
+    if(S.view==='settings') closeSettings();
+    else { S.view='today'; render({enter:true,nav:true}); dotView='today'; fx.nav('today'); peerSync() }
+    return true;
+  }
+  // 最底層（今天／開場）
+  if(dirtyIn($('#view'))){ if(!confirm(LEAVE_MSG)) return true; $('#view').querySelectorAll('input,textarea').forEach(i=>{ i.value=i.defaultValue }) }
+  backToast();
+  clearTimeout(BACK.t); BACK.t=setTimeout(()=>{ BACK.t=null; backArm() },2000);
+  return false;
+}
+window.addEventListener('popstate',()=>{
+  BACK.armed=false;
+  if(BACK.t) return;                     // 提示期間又按一次：已經沒有守門項目，系統會直接離開
+  if(backStep()) backArm();
+});
 let rsT=null;
 window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(()=>{ if(S.view==='week'&&$('#booth')){ layoutBooth(); placeBooth() } },120) });
 
@@ -2441,7 +2493,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v51';
+const APP_VER='v52';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
