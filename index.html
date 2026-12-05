@@ -1420,14 +1420,15 @@ function renderCap(){
   ov.classList.remove('camon');
   const chips=THEMES().map(t=>`<button class="chip ${c.theme===t.k?'on':''}" data-act="theme" data-k="${t.k}">${esc(t.n)}</button>`).join('');
   const pastDay=c.date&&c.date!==dkey(new Date());
-  const camBtn=pastDay?'':CAM.ok()&&!c.noGUM?`<button class="camlab" data-act="camopen" style="width:100%">打開相機</button>`
+  const noCam=!pastDay&&c.noGUM&&CAM.inApp();   // LINE 等內建瀏覽器：不給相機按鈕，請他改用 Safari／Chrome 開
+  const camBtn=pastDay||noCam?'':CAM.ok()&&!c.noGUM?`<button class="camlab" data-act="camopen" style="width:100%">打開相機</button>`
     :`<label class="camlab">打開相機<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`;
   $('#capBody').innerHTML=`
     <div class="top">${c.date?'<span id="cd" class="cd"></span>':'<span></span>'}<button class="link" data-act="capclose">先不要</button></div>
     <p class="now">${c.date?(d=>`${d.getMonth()+1} 月 ${d.getDate()} 日`)(parseD(c.date)):'留下此刻'}</p><div class="latemsg" id="latemsg">${c.camErr?esc(c.camErr):''}</div>${c.camExt?`<p style="margin:-10px 0 16px"><a class="link" href="${esc(c.camExt)}">用預設瀏覽器打開</a></p>`:''}
     ${c.img?`<div class="prev"><img src="${c.img}" alt=""></div>
-      <div class="again">${pastDay?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
-    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
+      <div class="again">${pastDay||noCam?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
+    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay||noCam?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
     ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}${c.q?'':`<div class="chips">${chips}</div>`}`}
     ${c.theme==='people'?'<p class="capnote">拍到別人之前先問過對方，或避開正臉。</p>':''}
     <input class="line" placeholder="一句話就好。可以不寫。" maxlength="40" value="${esc(c.line)}" data-line="1">
@@ -2540,7 +2541,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v57';
+const APP_VER='v58';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
