@@ -659,7 +659,12 @@
   .rollcard small{font-size:12px;opacity:.85}
   .rollcard .go{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;padding:5px 12px;border-radius:var(--r-pill);background:rgba(251,239,230,.16);box-shadow:inset 0 0 0 1px rgba(251,239,230,.4)}
 
-  @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
+    .vf .msg:has(.vfbtn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .vf .vfbtn{position:relative;overflow:hidden;padding:12px 22px;border-radius:var(--r-pill);background:#F4EDE4;color:#2A211D;font-size:15px;font-weight:600;cursor:pointer}
+  .vf .vfbtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+  .vf .vfre{all:unset;cursor:pointer;font-size:13px;color:rgba(244,237,228,.75);text-decoration:underline;text-underline-offset:3px}
+  .camre{display:block;margin:-6px auto 14px}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
 <body>
@@ -1305,9 +1310,15 @@ const CAM={
   ok(){ return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&isSecureContext },
   /* LINE、FB、IG 等 App 內建的瀏覽器（Android 的 WebView 也是）多半不給網頁用相機 */
   inApp(){ return /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)/i.test(navigator.userAgent) },
+  gen:0,
   async start(){
     const c=S.cap; if(!c||c.step!=='cam'||CAM.starting) return;
     CAM.stop(); CAM.starting=true; c.camErr=''; c.camExt='';
+    const my=++CAM.gen, live=()=>CAM.gen===my&&S.cap&&S.cap.step==='cam';
+    /* 有些 iPhone（尤其加到主畫面的）開相機會一直沒有回應、也不報錯。6 秒還沒畫面，就在取景框裡給「用手機相機拍」和「再試一次」；
+       這裡不中斷，萬一使用者只是還在看權限詢問，按了允許照樣會開。手機相機（<input capture>）不需要 Safari 的相機權限。 */
+    clearTimeout(CAM.slowT); CAM.slowT=setTimeout(()=>{ if(!live()||CAM.stream&&($('#vf video')||{}).videoWidth) return;
+      const m=$('#vf .msg'); if(m) m.innerHTML=`<span>相機沒有回應</span><label class="vfbtn">用手機相機拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label><button class="vfre" data-act="camretry">再試一次</button>`; },6000);
     /* 有些 Android 手機要求太高的解析度會直接失敗（NotReadableError／OverconstrainedError），所以一路降級再試 */
     const tries=[
       {facingMode:{ideal:c.facing},width:{ideal:4032},height:{ideal:3024}},
@@ -1321,33 +1332,36 @@ const CAM={
         catch(e){ err=e; if(/NotAllowed|Permission|Security|Abort/i.test(e.name||'')) break }
       }
       if(!st) throw err||new Error('no camera');
-      if(!S.cap||S.cap.step!=='cam'){ st.getTracks().forEach(t=>t.stop()); return }
-      CAM.stream=st; const v=$('#vf video'); if(v){ v.srcObject=st; v.classList.toggle('mirror',c.facing==='user'); try{ await v.play() }catch{} }
-      const sb=$('#shutter'); if(sb) sb.disabled=false;
-      const m=$('#vf .msg'); if(m) m.remove();
+      if(!live()){ st.getTracks().forEach(t=>t.stop()); return }   // 已經改用別的方式或按了再試一次
+      CAM.stream=st; const v=$('#vf video');
+      const ready=()=>{ if(!live()) return; clearTimeout(CAM.slowT); const sb=$('#shutter'); if(sb) sb.disabled=false; const m=$('#vf .msg'); if(m) m.remove() };
+      if(v){ v.srcObject=st; v.classList.toggle('mirror',c.facing==='user');
+        if(v.videoWidth) ready(); else v.addEventListener('loadeddata',ready,{once:true});
+        v.play().catch(()=>{}) }   // 不等 play()：iOS 上它偶爾永遠不回來
     }catch(e){
-      console.error('camera',e);
-      if(S.cap){
+      console.error('camera',e); clearTimeout(CAM.slowT);
+      if(S.cap&&CAM.gen===my){
         const n=(e&&e.name)||'Error', android=/Android/i.test(navigator.userAgent), ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
         let msg;
         if(CAM.inApp()){
           msg='這個 App 內建的瀏覽器不能用 Revela 的相機。可以用系統相機、相簿，或改用 Chrome／Safari 打開。'; S.cap.noGUM=true;
           if(/\bLine\//i.test(navigator.userAgent)) S.cap.camExt=location.origin+location.pathname+(location.search?location.search+'&':'?')+'openExternalBrowser=1';
         }else if(/NotAllowed|Permission|Security/i.test(n)&&ios) msg=/CriOS/i.test(navigator.userAgent)
-            ?'沒有相機權限。到 iPhone 的 設定 → App → Chrome，把「相機」打開，再回來按「打開相機」。'
-            :navigator.standalone?'沒有相機權限。到 iPhone 的 設定 → App → Safari → 相機，改成「詢問」或「允許」，再回來按「打開相機」。'
-            :'沒有相機權限。Safari：網址列旁的 aA 或 ⋯ → 網站設定 → 相機 → 允許；還是不行，到 iPhone 的 設定 → App → Safari → 相機，改成「詢問」或「允許」。改好後按「打開相機」。'
+            ?'沒有相機權限。到 iPhone 的 設定 → App → Chrome，把「相機」打開，再回來按「再試一次 Revela 的相機」。'
+            :navigator.standalone?'沒有相機權限。到 iPhone 的 設定 → App → Safari → 相機，改成「詢問」或「允許」，再回來按「再試一次 Revela 的相機」。'
+            :'沒有相機權限。Safari：網址列旁的 aA 或 ⋯ → 網站設定 → 相機 → 允許；還是不行，到 iPhone 的 設定 → App → Safari → 相機，改成「詢問」或「允許」。改好後按「再試一次 Revela 的相機」。'
         else if(/NotAllowed|Permission|Security/i.test(n)) msg=!android?'沒有相機權限。可以到手機設定允許，或用相簿、系統相機。'
-          :/SamsungBrowser/i.test(navigator.userAgent)?'沒有相機權限。Samsung 網際網路：右下角 ≡ → 設定 → 網站與下載 → 網站權限 → 相機，把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Samsung 網際網路 → 權限 → 相機。改好後按「打開相機」。'
-          :'沒有相機權限。Chrome：右上角 ⋮ → 網站控制選項（或 設定 → 網站設定 → 相機），把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Chrome → 權限 → 相機，也要允許。改好後按「打開相機」。';
+          :/SamsungBrowser/i.test(navigator.userAgent)?'沒有相機權限。Samsung 網際網路：右下角 ≡ → 設定 → 網站與下載 → 網站權限 → 相機，把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Samsung 網際網路 → 權限 → 相機。改好後按「再試一次 Revela 的相機」。'
+          :'沒有相機權限。Chrome：右上角 ⋮ → 網站控制選項（或 設定 → 網站設定 → 相機），把這個網站改成允許；還是不行，到手機的 設定 → 應用程式 → Chrome → 權限 → 相機，也要允許。改好後按「再試一次 Revela 的相機」。';
         else if(/NotReadable|TrackStart/i.test(n)) msg='相機可能正被別的 App 使用。關掉其他用到相機的 App 再試一次，或用系統相機。';
         else if(/NotFound|DevicesNotFound/i.test(n)) msg='找不到相機。可以用相簿或系統相機。';
         else msg='打不開相機。可以用相簿或系統相機。';
-        S.cap.camErr=msg+'（'+n+'）'; S.cap.step='form'; renderCap();
+        if(!CAM.inApp()) msg='先按「打開相機」用手機相機拍就可以。'+msg;   // 下面的「打開相機」改成手機相機，不需要 Safari 的相機權限
+        S.cap.noGUM=true; S.cap.camErr=msg+'（'+n+'）'; S.cap.step='form'; renderCap();
       }
-    }finally{ CAM.starting=false }
+    }finally{ if(CAM.gen===my) CAM.starting=false }
   },
-  stop(){ if(CAM.stream){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null } const v=$('#vf video'); if(v) v.srcObject=null },
+  stop(){ clearTimeout(CAM.slowT); if(CAM.stream){ CAM.stream.getTracks().forEach(t=>t.stop()); CAM.stream=null } const v=$('#vf video'); if(v) v.srcObject=null },
   async shoot(){
     const v=$('#vf video'), c=S.cap; if(!v||!c||!v.videoWidth) return;
     const vw=v.videoWidth, vh=v.videoHeight, R=3/4;
@@ -1398,6 +1412,7 @@ function renderCap(){
   ov.classList.remove('camon');
   const chips=THEMES().map(t=>`<button class="chip ${c.theme===t.k?'on':''}" data-act="theme" data-k="${t.k}">${esc(t.n)}</button>`).join('');
   const pastDay=c.date&&c.date!==dkey(new Date());
+  const camRetry=!pastDay&&c.noGUM&&CAM.ok()&&!CAM.inApp()?'<button class="link camre" data-act="camretry">再試一次 Revela 的相機</button>':'';
   const camBtn=pastDay?'':CAM.ok()&&!c.noGUM?`<button class="camlab" data-act="camopen" style="width:100%">打開相機</button>`
     :`<label class="camlab">打開相機<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`;
   $('#capBody').innerHTML=`
@@ -1405,7 +1420,7 @@ function renderCap(){
     <p class="now">${c.date?(d=>`${d.getMonth()+1} 月 ${d.getDate()} 日`)(parseD(c.date)):'留下此刻'}</p><div class="latemsg" id="latemsg">${c.camErr?esc(c.camErr):''}</div>${c.camExt?`<p style="margin:-10px 0 16px"><a class="link" href="${esc(c.camExt)}">用預設瀏覽器打開</a></p>`:''}
     ${c.img?`<div class="prev"><img src="${c.img}" alt=""></div>
       <div class="again">${pastDay?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
-    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
+    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>${camRetry}`}
     ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}${c.q?'':`<div class="chips">${chips}</div>`}`}
     ${c.theme==='people'?'<p class="capnote">拍到別人之前先問過對方，或避開正臉。</p>':''}
     <input class="line" placeholder="一句話就好。可以不寫。" maxlength="40" value="${esc(c.line)}" data-line="1">
@@ -2340,6 +2355,7 @@ document.addEventListener('click',async ev=>{
     case 'capclose': closeCap(); break;
     case 'shoot': await CAM.shoot(); break;
     case 'flip': CAM.flip(); break;
+    case 'camretry': if(S.cap){ CAM.gen++; CAM.starting=false; S.cap.noGUM=false; S.cap.step='cam'; S.cap.camErr=''; renderCap() } break;
     case 'camopen': if(S.cap){ S.cap.line=($('[data-line]')||{}).value||S.cap.line; S.cap.step='cam'; S.cap.camErr=''; renderCap() } break;
     case 'capsave': S.cap.line=$('[data-line]').value; await saveCap(); break;
     case 'open':{ const r=a.getBoundingClientRect(); openEntry(d.id,{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
@@ -2517,7 +2533,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v54';
+const APP_VER='v55';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
