@@ -683,6 +683,10 @@
   .setup .sub ol{margin:4px 0 0;padding-left:1.3em}
   .setup .sub .btn{margin-top:8px;padding:8px 14px;font-size:13.5px}
   .snote{font-size:13.5px;color:var(--ink-2);line-height:1.7;margin:0 0 14px}
+  .libask{background:rgba(255,250,240,.6);box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--r-box);padding:12px 14px;margin:-6px 0 16px;font-size:14px;line-height:1.6}
+  .libask p{margin:0 0 10px}
+  .libask .la{display:flex;flex-wrap:wrap;gap:8px}
+  .libask .btn{padding:9px 14px;font-size:14px}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -1476,10 +1480,12 @@ function renderCap(){
     :`<label class="camlab">打開相機<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`;
   $('#capBody').innerHTML=`
     <div class="top">${c.date?'<span id="cd" class="cd"></span>':'<span></span>'}<button class="link" data-act="capclose">先不要</button></div>
-    <p class="now">${c.date?(d=>`${d.getMonth()+1} 月 ${d.getDate()} 日`)(parseD(c.date)):'留下此刻'}</p><div class="latemsg" id="latemsg">${c.camErr?esc(c.camErr):''}</div>${c.camExt?`<p style="margin:-10px 0 16px"><a class="link" href="${esc(c.camExt)}">用預設瀏覽器打開</a></p>`:''}
+    <p class="now">${c.date?(d=>`${d.getMonth()+1} 月 ${d.getDate()} 日`)(parseD(c.date)):'留下此刻'}</p><div class="latemsg" id="latemsg">${c.camErr?esc(c.camErr):''}</div>${c.libAsk?(()=>{ const md=k=>{ const d=parseD(k); return `${d.getMonth()+1} 月 ${d.getDate()} 日` }, here=c.date&&c.date!==dkey(new Date())?md(c.date):'今天', got=c.libAsk.got;
+      const gy=parseD(got).getFullYear(), gl=(gy!==new Date().getFullYear()?gy+' 年 ':'')+md(got);
+      return `<div class="libask"><p>這張是 <b>${gl}</b> 拍的。${canPlace(got)?'':'那天太久以前，沒辦法補到那天。'}</p><div class="la">${canPlace(got)?`<button class="btn paper" data-act="libmove">放到 ${got===dkey(new Date())?'今天':md(got)}</button>`:''}<button class="btn" data-act="libkeep">還是放${here}</button></div></div>` })():''}${c.camExt?`<p style="margin:-10px 0 16px"><a class="link" href="${esc(c.camExt)}">用預設瀏覽器打開</a></p>`:''}
     ${c.img?`<div class="prev"><img src="${c.img}" alt=""></div>
       <div class="again">${pastDay||noCam?'':CAM.ok()&&!c.noGUM?'<button class="link" data-act="camopen">重拍</button>':`<label class="link">重拍<input type="file" accept="image/*" capture="environment" data-file="cam"></label>`}<label class="link">從相簿換一張<input type="file" accept="image/*" data-file="lib"></label></div>`
-    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay||noCam?' style="width:100%"':''}>從相簿選${pastDay?'這天拍的照片':''}<input type="file" accept="image/*" data-file="lib"></label></div>`}
+    :`<div class="camrow">${camBtn}<label class="camlab"${pastDay||noCam?' style="width:100%"':''}>從相簿選<input type="file" accept="image/*" data-file="lib"></label></div>`}
     ${c.attach?`<p class="capnote">補在今天的「${esc(themeName('habit'))}」打卡上。</p>`:`${!c.date&&!promptDone()&&(promptShown()||c.q)?`<button class="qtag${c.q?' on':''}" data-act="qtoggle" aria-pressed="${c.q?'true':'false'}">${c.q?'✓ ':''}小題目・${esc(promptToday())}</button>`:''}${c.q?'':`<div class="chips">${chips}</div>`}`}
     ${c.theme==='people'?'<p class="capnote">拍到別人之前先問過對方，或避開正臉。</p>':''}
     <input class="line" placeholder="一句話就好。可以不寫。" maxlength="40" value="${esc(c.line)}" data-line="1">
@@ -1563,6 +1569,7 @@ function forgetURL(id){ const u=fullURLs.get(id); if(u){ URL.revokeObjectURL(u);
 async function saveCap(){
   const c=S.cap; if(!c||!c.theme) return;
   c.line=(($('[data-line]')||{}).value)??c.line??'';
+  if(c.libAsk){ c.camErr='先選這張要放哪一天。'; renderCap(); return }
   if(!c.attach&&!c.img&&!String(c.line||'').trim()){ c.camErr=c.fromLib?'照片沒有讀進來，換一張再試。':'拍一張，或寫一句再留下。'; renderCap(); return }   // 不存成一則空白
   if(c.attach){   // 習慣打卡補照片：加在原本那則上
     const e=S.entries.find(x=>x.id===c.attach);
@@ -1572,12 +1579,13 @@ async function saveCap(){
   const now=new Date();
   let e;
   if(c.date){
-    // 補照片：只收那一天拍的相簿照片（選照片時已檢查），時間用照片的拍攝時間；今天的格子也可以現拍
-    const ts=c.fromLib&&c.shotAt?c.shotAt:now.getTime();
-    e={id:String(now.getTime()),ts,date:c.date,theme:c.theme,line:c.line.trim(),img:c.img,late:false,moment:false,backfill:!!c.fromLib,tsSrc:c.fromLib?'exif':'live',sync:'pending'};
+    // 補照片：有拍攝日期就用拍攝時間；沒有（截圖等）或使用者指定的，放那天中午（今天就用現在）；今天的格子也可以現拍
+    const today=c.date===dkey(new Date()), noon=(d=>{ d.setHours(12,0,0,0); return d.getTime() })(parseD(c.date));
+    const ts=c.fromLib&&c.shotAt?c.shotAt:today?now.getTime():noon;
+    e={id:String(now.getTime()),ts,date:c.date,theme:c.theme,line:c.line.trim(),img:c.img,late:false,moment:false,backfill:!!c.fromLib,tsSrc:c.fromLib?(c.tsSrc||'exif'):'live',sync:'pending'};
   }else{
-    const lib=c.fromLib&&c.shotAt;   // 從相簿選今天拍的照片：時間用拍攝時間，不算今天的時刻
-    e={id:String(now.getTime()),ts:lib?c.shotAt:now.getTime(),date:dkey(now),theme:c.theme,line:c.line.trim(),img:c.img,late:lib?false:(Date.now()-c.start)>120000,moment:lib?false:c.moment,backfill:!!lib,tsSrc:lib?'exif':'live',sync:'pending'};
+    const lib=!!c.fromLib;   // 從相簿選的：有拍攝時間就用，沒有就用現在；都不算今天的時刻
+    e={id:String(now.getTime()),ts:lib&&c.shotAt?c.shotAt:now.getTime(),date:dkey(now),theme:c.theme,line:c.line.trim(),img:c.img,late:lib?false:(Date.now()-c.start)>120000,moment:lib?false:c.moment,backfill:lib,tsSrc:lib?(c.tsSrc||'exif'):'live',sync:'pending'};
     if(c.q){ e.theme='prompt'; e.q=promptToday() }   // 小題目是自己的主題（會同步）；題目文字只記在手機上
   }
   if(c.full) await putPhoto(e.id,c.full);
@@ -2409,6 +2417,8 @@ document.addEventListener('click',async ev=>{
       obClear(); S.onb=null; S.settings={habit:h,since:dkey(new Date()),intake,goal:ob.goal||0}; await kvSet('settings',S.settings); render({enter:true}); sbEnsure(); break }
     case 'nav': closeSide(); S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); if(d.v==='month') toThisMonth(); break;
     case 'install': if(S.installEvt){ S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt=null; render() } break;
+    case 'libmove': if(S.cap&&S.cap.libAsk){ const q=S.cap.libAsk; S.cap.line=($('[data-line]')||{}).value||S.cap.line; S.cap.date=q.got===dkey(new Date())?null:q.got; await useCapFile(q.f,true,q.shotAt,'exif') } break;
+    case 'libkeep': if(S.cap&&S.cap.libAsk){ const q=S.cap.libAsk; S.cap.line=($('[data-line]')||{}).value||S.cap.line; await useCapFile(q.f,true,null,'user') } break;
     case 'setuphide': await saveSettings({setupHide:true}); render(); break;
     case 'asknotif': try{ S.notif=await Notification.requestPermission() }catch{} render(); break;
     case 'cap':{ const r=a.getBoundingClientRect(); openCap(d.theme||null,d.moment==='1',{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
@@ -2499,21 +2509,25 @@ document.addEventListener('click',async ev=>{
       await wipeLocal(); render(); break }
   }
 });
+/* 把選好／拍好的照片放進填寫畫面 */
+async function useCapFile(f,fromLib,shotAt,src){
+  const c=S.cap; if(!c) return; c.libAsk=null; c.camErr='';
+  const r=await processPhoto(f);
+  if(!S.cap) return;
+  if(!r){ c.fromLib=false; c.shotAt=null; c.camErr='這張照片讀不進來（可能太大或格式不支援）。換一張，或直接拍。'; renderCap(); return }
+  c.fromLib=fromLib; c.shotAt=shotAt; c.tsSrc=src; c.img=r.img; c.full=r.full; renderCap();
+}
+/* 這一天可不可以補（不能是未來，也不能早於「這週」最早能滑到的那週） */
+function canPlace(k){ const d=parseD(k).getTime(), t=parseD(dkey(new Date())).getTime(); return d<=t&&d>=weekStart(minWeekOff()).getTime() }
 document.addEventListener('change',async ev=>{
   if(ev.target.matches('[data-consent]')){ const k=ev.target.dataset.consent; await consentSet({[k]:ev.target.checked}); if(ev.target.checked) sbEnsure(); refreshStudy(); return }
   if(ev.target.matches('[data-file]')&&S.cap){ const f=ev.target.files&&ev.target.files[0]; if(!f) return; S.cap.line=($('[data-line]')||{}).value||S.cap.line; CAM.stop(); S.cap.step='form';
     const fromLib=ev.target.dataset.file==='lib', shotAt=fromLib?await exifTime(f):null;
-    if(fromLib){   // 相簿照片只能放在它拍攝的那一天，時間用照片本身的拍攝時間
-      const want=S.cap.date||dkey(new Date()), md=k=>{ const d=parseD(k); return `${d.getMonth()+1} 月 ${d.getDate()} 日` };
-      const bad=!shotAt?`讀不到這張照片的拍攝日期（截圖或別人傳來的照片常會這樣），${want===dkey(new Date())?'換一張，或直接拍。':'換一張這天拍的照片。'}`
-        :(dkey(new Date(shotAt))!==want?`這張是 ${md(dkey(new Date(shotAt)))}拍的，只能放在那一天。這裡要放 ${md(want)}拍的照片。`:'');
-      ev.target.value='';
-      if(bad){ S.cap.camErr=bad; renderCap(); return }
-    }
-    S.cap.camErr=''; S.cap.fromLib=fromLib; S.cap.shotAt=shotAt;
-    const r=await processPhoto(f);
-    if(!r){ S.cap.fromLib=false; S.cap.shotAt=null; S.cap.camErr='這張照片讀不進來（可能太大或格式不支援）。換一張，或直接拍。'; renderCap(); return }
-    S.cap.img=r.img; S.cap.full=r.full; renderCap() }
+    ev.target.value='';
+    /* 相信使用者：沒有拍攝日期（截圖、存下來的圖）就照收；有日期但跟要放的那天不同，問他要放哪天，不擋 */
+    if(fromLib&&shotAt){ const want=S.cap.date||dkey(new Date()), got=dkey(new Date(shotAt));
+      if(got!==want){ S.cap.libAsk={f,shotAt,got}; S.cap.camErr=''; renderCap(); return } }
+    await useCapFile(f,fromLib,shotAt,fromLib?(shotAt?'exif':'none'):'live') }
 });
 document.addEventListener('input',ev=>{ if(ev.target.matches('[data-line]')&&S.cap) S.cap.line=ev.target.value });
 /* 播放：點左右換張、按住暫停 */
@@ -2594,7 +2608,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v59';
+const APP_VER='v60';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
