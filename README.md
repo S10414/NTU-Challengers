@@ -354,3 +354,16 @@ Dashboard 要開：
 ## v58：LINE 等內建瀏覽器不給「打開相機」按鈕
 
 - 在 LINE／IG／FB 裡打開時，Revela 的相機本來就不能用；原本的「打開相機」會跳到手機自己的相機，跟「不用手機相機」的決定不一致。改成只留「用預設瀏覽器打開」（LINE）和「從相簿選」，請他們改用 Safari／Chrome 開（之後加到主畫面、收通知也需要）。
+
+## v59（Kerwin＋Claude）：app 裡的「先設定好 Revela」清單
+
+- 今天頁最上面出現一張清單，只看這支手機的狀態，設好的打勾、沒設好的寫步驟：
+  1. （只有在 LINE／IG／FB 裡打開時）用 Safari 或 Chrome 打開，LINE 有外開連結
+  2. 加到主畫面（iPhone：分享鍵 → 加入主畫面；Android 有 `installEvt` 就直接一顆按鈕）
+  3. 相機改成「允許」（步驟用 `CAM.steps()`，跟相機打不開時同一套）
+  4. 打開通知（iPhone 要先加到主畫面；被擋時寫系統設定路徑）
+- 相機狀態：`camPermRead()` 用 `navigator.permissions.query({name:'camera'})`（Safari 16+），啟動和回到前景時讀，`onchange` 會即時更新；讀不到當作還沒設。通知用 `Notification.permission`，回到前景時也重讀。都只在手機上判斷。
+- 全部打勾就不顯示；右上角 ✕ 存 `settings.setupHide`，之後退回原本那行「加入主畫面才收得到通知」提醒。
+- 選單多一頁「手機設定」（`SET_PAGES.setup`），永遠看得到完整清單，選單上顯示「還有 N 項沒設定」。
+- `notices()` 裡原本的主畫面／通知提醒，在清單顯示時由清單取代。
+- `APP_VER` 與 `sw.js` 快取改為 v59。

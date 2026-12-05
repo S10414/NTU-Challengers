@@ -666,6 +666,23 @@
   .vf .camhelp li{margin:4px 0}
   .vf .camhelp .chre{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 18px;border-radius:var(--r-pill);background:#F4EDE4;color:#2A211D;font-size:15px;font-weight:600}
   .vf .camhelp i{display:block;margin-top:10px;font-style:normal;font-size:11px;color:rgba(250,243,234,.4);text-align:center}
+  .setup{background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:var(--r-box);box-shadow:inset 0 0 0 1px var(--line);padding:14px 16px 6px;margin:0 0 16px}
+  .setup.full{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;padding:0}
+  .setup .suh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .setup .suh b{font-size:15px;font-weight:600}
+  .setup .suh span{font-size:12px;color:var(--ink-3)}
+  .setup .sux{all:unset;margin-left:auto;cursor:pointer;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:11px;color:var(--ink-3)}
+  .setup .sul{list-style:none;margin:0;padding:0}
+  .setup .su{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .setup .su:first-child{border-top:0}
+  .setup .sun{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--safe);color:#FFF8F2;margin-top:1px}
+  .setup .su.ok .sun{background:none;color:var(--safe);box-shadow:inset 0 0 0 1px var(--safe)}
+  .setup .su.ok b{color:var(--ink-3);font-weight:500}
+  .setup .su b{display:block;font-size:14.5px;font-weight:600;line-height:1.6}
+  .setup .sub{font-size:13px;line-height:1.7;color:var(--ink-2);margin-top:2px}
+  .setup .sub ol{margin:4px 0 0;padding-left:1.3em}
+  .setup .sub .btn{margin-top:8px;padding:8px 14px;font-size:13.5px}
+  .snote{font-size:13.5px;color:var(--ink-2);line-height:1.7;margin:0 0 14px}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -933,12 +950,46 @@ function obPh(i,W,H,anim){
   return el;
 }
 function obGo(step){ obClear(); const ob=obState(); ob.picking=false; ob.step=Math.max(0,Math.min(OB_STEPS,step)); if(ob.step!==3) ob.ready=ob.ready&&ob.step>3; render({enter:true}) }
+/* ---------- 設定清單 ----------
+   這支手機還差哪幾步才能好好用：用 Safari／Chrome 開（不在 LINE 裡）→ 加到主畫面 → 相機改成允許 → 開通知。
+   相機狀態用 permissions.query 讀（Safari 16+）；讀不到就當作還沒設。只在這支手機上判斷，不上傳。 */
+S.camPerm='unknown';
+async function camPermRead(){
+  try{ const st=await navigator.permissions.query({name:'camera'}); S.camPerm=st.state; st.onchange=()=>{ S.camPerm=st.state; if(!S.cap&&(S.view==='today'||S.view==='settings')) render() } }catch{ S.camPerm='unknown' }
+}
+function setupItems(){
+  const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), android=/Android/i.test(ua);
+  const standalone=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone, inApp=CAM.inApp();
+  const ext=/\bLine\//i.test(ua)?location.origin+location.pathname+(location.search?location.search+'&':'?')+'openExternalBrowser=1':'';
+  const it=[];
+  if(inApp) it.push({k:'browser',done:false,t:'用 Safari 或 Chrome 打開',
+    b:`在 LINE、IG、FB 裡打開不能拍照，也收不到通知。${ext?`<a class="link" href="${esc(ext)}">用預設瀏覽器打開</a>`:'點右上角「⋯」，選「用瀏覽器打開」。'}`});
+  if(ios||android) it.push({k:'home',done:standalone,t:'加到主畫面',
+    b:S.installEvt?'<button class="btn" data-act="install">加到主畫面</button>'
+      :ios?'在 Safari 按下面的分享鍵（方框加向上箭頭），選「加入主畫面」，之後從主畫面的 Revela 打開。'
+      :'Chrome 右上角「⋮」→「加到主畫面」，之後從主畫面的 Revela 打開。'});
+  it.push({k:'cam',done:S.camPerm==='granted',t:'相機改成「允許」',
+    b:`不然每次拍照都會問一次，有時候還會打不開。<ol>${CAM.steps().map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`});
+  if(ios||android) it.push({k:'notif',done:S.notif==='granted',t:'打開通知',
+    b:ios&&!standalone?'加到主畫面、從主畫面打開之後才能開。'
+      :S.notif==='denied'?(ios?'通知被關掉了：iPhone「設定」→「通知」→「Revela」→ 打開「允許通知」。':'通知被關掉了：手機「設定」→「通知」→ 找到 Revela 打開。')
+      :S.notif==='unsupported'?'這個瀏覽器不支援通知。':'時刻到了才會提醒你，一天最多一次。<br><button class="btn" data-act="asknotif">打開通知</button>'});
+  return it;
+}
+function setupHTML(full){
+  const it=setupItems(), left=it.filter(x=>!x.done).length;
+  if(!full&&(!left||(S.settings&&S.settings.setupHide))) return '';
+  const rows=it.map((x,i)=>`<li class="su${x.done?' ok':''}"><span class="sun">${x.done?'✓':i+1}</span><div><b>${x.t}</b>${x.done?'':`<div class="sub">${x.b}</div>`}</div></li>`).join('');
+  return `<div class="setup${full?' full':''}">${full?'':`<div class="suh"><b>先設定好 Revela</b><span>${it.length-left}／${it.length}</span><button class="sux" data-act="setuphide" aria-label="先不要">✕</button></div>`}<ol class="sul">${rows}</ol>${full||left?'':''}</div>`;
+}
 function notices(){
   let out='';
   if(isAnon()&&bkOn()&&S.entries.length>=6&&!(S.settings&&S.settings.hintSeen)) out+=`<div class="notice">想換手機也拿得回照片，可以綁定 email。<br><button class="btn" data-act="bkhint" data-go="1">去綁定</button> <button class="link" data-act="bkhint" style="margin-left:8px">先不要</button></div>`;
   const standalone=matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
-  if(!standalone){
+  const suOn=!(S.settings&&S.settings.setupHide)&&setupItems().some(x=>!x.done);
+  if(suOn) out+=setupHTML(false);
+  else if(!standalone){
     if(S.installEvt) out+=`<div class="notice">加到主畫面才收得到通知。<br><button class="btn" data-act="install">加到主畫面</button></div>`;
     else if(ios) out+=`<div class="notice">按 Safari 的分享鍵，選「加入主畫面」，才收得到通知。</div>`;
   }else if(S.notif==='default'){
@@ -2230,7 +2281,7 @@ function openDay(dateKey){
 }
 /* ---------- 設定 ---------- */
 function swRow(act,label,on,sub){ return `<button class="srow" data-act="${act}" role="switch" aria-checked="${on?'true':'false'}"><span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i class="sw ${on?'on':''}"></i></button>` }
-const SET_PAGES={account:'帳號設定',study:'顯影與研究',data:'資料備份與刪除'};
+const SET_PAGES={setup:'手機設定',account:'帳號設定',study:'顯影與研究',data:'資料備份與刪除'};
 function viewSettings(){
   const st=S.settings||{}, pg=SET_PAGES[S.setPage]?S.setPage:'account';
   const head=`<div class="shead"><button class="link sback" data-act="menu">‹ 選單</button><button class="sx" data-act="setclose" aria-label="關閉設定">✕</button></div><h2>${SET_PAGES[pg]}</h2>`;
@@ -2245,6 +2296,7 @@ function viewSettings(){
       ${peerOn()?'<div class="linkrow" style="margin:0 0 10px"><button class="link" data-act="peeropen">現在就要</button></div>':''}
       ${swRow('calm','簡化動畫',!!st.calm)}
       ${fx.tiltSupported?swRow('tilt','傾斜互動',!!st.tilt):''}</section>`;
+  if(pg==='setup') return head+`<p class="snote">讓 Revela 在這支手機上好好用的幾個設定。打勾的是已經設好的。</p>${setupHTML(true)}`;
   if(pg==='study') return head+`<section class="sgrp" id="studyGrp">${studyHTML()}</section>`;
   return head+`
     <section class="sgrp bk" id="bkGrp">${bkHTML()}</section>
@@ -2267,7 +2319,7 @@ function sideHTML(){
     :`<button class="side-acct" data-act="acctlogin"><span class="av guest">${ICON_USER}</span><span><b>訪客</b><small>點擊登入／綁定帳號</small></span></button>`;
   const item=(k,sub)=>`<button class="side-item" data-act="setpage" data-p="${k}"><span>${SET_PAGES[k]}<small>${sub}</small></span><i class="chev">›</i></button>`;
   return `<button class="side-x" data-act="sideclose" aria-label="關閉選單">✕</button>${acct}
-    ${item('account','習慣、節奏、一句話交換、動畫')}${item('study','顯影、參與研究')}${item('data','備份、匯出、刪除')}
+    ${item('setup',(n=>n?`還有 ${n} 項沒設定`:'都設定好了')(setupItems().filter(x=>!x.done).length))}${item('account','習慣、節奏、一句話交換、動畫')}${item('study','顯影、參與研究')}${item('data','備份、匯出、刪除')}
     <p class="side-ver">Revela ${APP_VER}</p>`;
 }
 function openSide(){ S.acctPop=false; const p=$('#side .side-panel'); p.innerHTML=sideHTML(); const sd=$('#side'); sd.classList.add('open'); sd.setAttribute('aria-hidden','false'); $('#gear').setAttribute('aria-expanded','true'); setTimeout(()=>{ const x=p.querySelector('.side-x'); x&&x.focus({preventScroll:true}) },60) }
@@ -2357,6 +2409,7 @@ document.addEventListener('click',async ev=>{
       obClear(); S.onb=null; S.settings={habit:h,since:dkey(new Date()),intake,goal:ob.goal||0}; await kvSet('settings',S.settings); render({enter:true}); sbEnsure(); break }
     case 'nav': closeSide(); S.studyMsg=''; if(d.v!==S.view){ S.view=d.v; render({enter:true,nav:true}); dotView=d.v } fx.nav(d.v); if(d.v==='today') peerSync(); if(d.v==='month') toThisMonth(); break;
     case 'install': if(S.installEvt){ S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt=null; render() } break;
+    case 'setuphide': await saveSettings({setupHide:true}); render(); break;
     case 'asknotif': try{ S.notif=await Notification.requestPermission() }catch{} render(); break;
     case 'cap':{ const r=a.getBoundingClientRect(); openCap(d.theme||null,d.moment==='1',{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
     case 'theme': S.cap.theme=d.k; S.cap.line=($('[data-line]')||{}).value||''; renderCap(); break;
@@ -2531,7 +2584,7 @@ let rsT=null;
 window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(()=>{ if(S.view==='week'&&$('#booth')){ layoutBooth(); placeBooth() } },120) });
 
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); S.installEvt=e; if(S.settings&&S.view==='today') render() });
-document.addEventListener('visibilitychange',async()=>{ if(!document.hidden){ S.dayKey=dkey(new Date()); await ensureMoment(); if(!S.cap) render() } });
+document.addEventListener('visibilitychange',async()=>{ if(!document.hidden){ await camPermRead(); S.notif=window.Notification?Notification.permission:'unsupported'; S.dayKey=dkey(new Date()); await ensureMoment(); if(!S.cap) render() } });
 /* 每 20 秒檢查一次；只有「時刻狀態」或日期真的變了才重繪，不再整頁無謂重畫 */
 setInterval(async()=>{
   await tickMoment();
@@ -2541,7 +2594,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v58';
+const APP_VER='v59';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
@@ -2549,7 +2602,7 @@ if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(r=>{ swReg=r }).catch(e=>console.error('sw',e)));
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&swReg) swReg.update().catch(()=>{}) });
 }
-load().then(async()=>{ SB.last=await kvGet('syncLast')||0; sbInit();
+load().then(async()=>{ await camPermRead(); SB.last=await kvGet('syncLast')||0; sbInit();
   if(S.settings&&S.settings.calm) fx.calm(true);
   if(S.settings&&S.settings.tilt){   // iPhone 要在使用者的點擊裡才能要到傾斜感應（允許過就不會再跳視窗）
     if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function') document.addEventListener('touchend',()=>fx.tilt(true),{once:true});
