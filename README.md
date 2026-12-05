@@ -315,3 +315,14 @@ Dashboard 要開：
   - 之後補了那個主題的照片，小題目會自動往下一個空格移。
 - 遷移：v45–v47 拍的小題目照片當時存成 `theme:'daily'`（只多一個本機的 `e.q`），載入時改成 `theme:'prompt'` 並標記重新同步。
 - `APP_VER` 與 `sw.js` 快取改為 v49。
+
+## v54（Kerwin＋Claude）：相簿照片上傳後變成空白一則
+
+- 現象：從相簿選今天的照片，存起來只剩主題名稱、沒有照片（時間是照片的拍攝時間，所以 EXIF 日期有讀到，是照片本身沒解開）。
+- 原因：`processPhoto` 只用 `createImageBitmap(file,{imageOrientation:'from-image'})`。iPhone 相簿的 HEIC 或 2400 萬畫素以上的大圖，Safari 可能在這裡失敗；失敗時回傳 null，但 `S.cap.img=null` 之後照樣可以按「留下」，就存成一則空白。
+- 修法：
+  - 新增 `decodePhoto()`：先試 `createImageBitmap`，失敗就退回 `<img>` + object URL（Safari 的 `<img>` 讀得懂 HEIC，也會照 EXIF 轉正）。`drawScaled` 改成看 `naturalWidth/naturalHeight`，兩種來源都能用。
+  - 兩種都解不開：顯示「這張照片讀不進來…換一張，或直接拍」，不帶進填寫畫面。
+  - `saveCap`：沒有照片也沒寫字就不存（習慣補照片除外），不會再出現空白的一則。
+- 已經存成空白的那則，在那則裡按「刪掉這一則」即可。
+- `APP_VER` 與 `sw.js` 快取改為 v54。

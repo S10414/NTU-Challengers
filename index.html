@@ -1443,18 +1443,34 @@ async function exifTime(file){
    img ：長邊 720px 的縮圖（dataURL），給拍貼格子、列表、觀察者用（觀察者只看縮圖，不送原圖） */
 const FULL_PX=2560, FULL_Q=.86, THUMB_PX=720, THUMB_Q=.82;
 function drawScaled(src,M){
-  const s=Math.min(1,M/Math.max(src.width,src.height)), w=Math.round(src.width*s), h=Math.round(src.height*s);
+  const W=src.naturalWidth||src.width, H=src.naturalHeight||src.height;
+  const s=Math.min(1,M/Math.max(W,H)), w=Math.round(W*s), h=Math.round(H*s);
   const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
   const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(src,0,0,w,h); return cv;
 }
-async function processPhoto(file){
+/* 解開一張照片：先用 createImageBitmap；iPhone 相簿的 HEIC、或 2400 萬畫素以上的大圖，Safari 的 createImageBitmap 可能失敗，
+   就退回 <img>（Safari 的 <img> 讀得懂 HEIC，也會照 EXIF 轉正）。回傳 {src,done}，用完要呼叫 done()。 */
+async function decodePhoto(file){
+  try{ const b=await createImageBitmap(file,{imageOrientation:'from-image'}); if(b&&b.width) return {src:b,done:()=>b.close&&b.close()} }
+  catch(err){ console.warn('createImageBitmap',err) }
+  const u=URL.createObjectURL(file), im=new Image();
   try{
-    const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
-    const full=await new Promise(r=>drawScaled(bmp,FULL_PX).toBlob(r,'image/jpeg',FULL_Q));
-    const img=drawScaled(bmp,THUMB_PX).toDataURL('image/jpeg',THUMB_Q);
-    bmp.close&&bmp.close();
+    await new Promise((res,rej)=>{ im.onload=res; im.onerror=()=>rej(new Error('img decode')); im.src=u });
+    if(im.decode) await im.decode().catch(()=>{});
+    if(!im.naturalWidth) throw new Error('empty image');
+    return {src:im,done:()=>URL.revokeObjectURL(u)};
+  }catch(err){ URL.revokeObjectURL(u); throw err }
+}
+async function processPhoto(file){
+  let d=null;
+  try{
+    d=await decodePhoto(file);
+    const full=await new Promise(r=>drawScaled(d.src,FULL_PX).toBlob(r,'image/jpeg',FULL_Q));
+    const img=drawScaled(d.src,THUMB_PX).toDataURL('image/jpeg',THUMB_Q);
+    if(!full||!img||img.length<200) throw new Error('empty output');
     return {img,full};
-  }catch(err){ console.error(err); return null }
+  }catch(err){ console.error('photo',err); return null }
+  finally{ d&&d.done() }
 }
 async function thumbFromBlob(b){
   try{ const bmp=await createImageBitmap(b); const u=drawScaled(bmp,THUMB_PX).toDataURL('image/jpeg',THUMB_Q); bmp.close&&bmp.close(); return u }catch{ return null }
@@ -1472,6 +1488,8 @@ async function photoURL(e){
 function forgetURL(id){ const u=fullURLs.get(id); if(u){ URL.revokeObjectURL(u); fullURLs.delete(id) } }
 async function saveCap(){
   const c=S.cap; if(!c||!c.theme) return;
+  c.line=(($('[data-line]')||{}).value)??c.line??'';
+  if(!c.attach&&!c.img&&!String(c.line||'').trim()){ c.camErr=c.fromLib?'照片沒有讀進來，換一張再試。':'拍一張，或寫一句再留下。'; renderCap(); return }   // 不存成一則空白
   if(c.attach){   // 習慣打卡補照片：加在原本那則上
     const e=S.entries.find(x=>x.id===c.attach);
     if(e){ if(c.img){ e.img=c.img; if(c.full) await putPhoto(e.id,c.full) } const v=c.line.trim(); if(v) e.line=v.slice(0,40); e.sync='pending'; await putEntry(e) }
@@ -2416,7 +2434,9 @@ document.addEventListener('change',async ev=>{
       if(bad){ S.cap.camErr=bad; renderCap(); return }
     }
     S.cap.camErr=''; S.cap.fromLib=fromLib; S.cap.shotAt=shotAt;
-    const r=await processPhoto(f); S.cap.img=r?r.img:null; S.cap.full=r?r.full:null; renderCap() }
+    const r=await processPhoto(f);
+    if(!r){ S.cap.fromLib=false; S.cap.shotAt=null; S.cap.camErr='這張照片讀不進來（可能太大或格式不支援）。換一張，或直接拍。'; renderCap(); return }
+    S.cap.img=r.img; S.cap.full=r.full; renderCap() }
 });
 document.addEventListener('input',ev=>{ if(ev.target.matches('[data-line]')&&S.cap) S.cap.line=ev.target.value });
 /* 播放：點左右換張、按住暫停 */
@@ -2497,7 +2517,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v53';
+const APP_VER='v54';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
