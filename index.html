@@ -1355,8 +1355,7 @@ const CAM={
   steps(){
     const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
     if(ios&&/CriOS/i.test(ua)) return ['打開 iPhone 的「設定」','往下找到「App」→「Chrome」','把「相機」打開'];
-    if(ios&&navigator.standalone) return ['打開 iPhone 的「設定」','往下找到「App」→「Safari」','點「相機」，改成「允許」'];
-    if(ios) return ['點網址列左邊的「aA」（或「⋯」）','「網站設定」→「相機」→「允許」','還是不行：iPhone「設定」→「App」→「Safari」→「相機」→「允許」'];
+    if(ios) return ['打開 iPhone 的「設定」','往下找到「App」→「Safari」','點「相機」，改成「允許」'];   // Safari 網址列的按鈕各版 iOS 長得不一樣，統一走「設定」
     if(/SamsungBrowser/i.test(ua)) return ['右下角「≡」→「設定」','「網站與下載」→「網站權限」→「相機」','把這個網站改成允許'];
     if(/Android/i.test(ua)) return ['點網址列左邊的圖示（或右上角「⋮」→「設定」→「網站設定」）','「相機」→「允許」','還是不行：手機「設定」→「應用程式」→「Chrome」→「權限」→「相機」→「允許」'];
     return ['打開瀏覽器的網站設定','把這個網站的「相機」改成「允許」'];
@@ -2541,7 +2540,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v56';
+const APP_VER='v57';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;

@@ -346,3 +346,7 @@ Dashboard 要開：
 - LINE／FB／IG 內建瀏覽器照舊：跳到填寫畫面，請他們改用 Safari／Chrome 打開（LINE 有外開連結）。
 - 6 秒的說明不會中斷原本的嘗試：如果使用者只是還在看權限詢問，按允許後相機照樣打開，說明自動消失。
 - `APP_VER` 與 `sw.js` 快取改為 v56。
+
+## v57：iPhone 的相機設定步驟統一走「設定」App
+
+- 拿掉「Safari 網址列的 aA」那條：各版 iOS 的網址列按鈕長得不一樣，使用者看不懂。iPhone（Safari 分頁或主畫面 App）都顯示：設定 → App → Safari → 相機 → 允許。
