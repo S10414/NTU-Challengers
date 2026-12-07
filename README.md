@@ -434,3 +434,13 @@ where q.action_type = 'sent';
   - 往回看不會讓已顯影的格子退回去。洗的時候和洗完那 0.7 秒內，點底片格不會打開照片（避免洗完照片收起來時誤點）。洗完後一樣可以點格子看。
   - 函式：`rollShow/rollBars/rollRun/rollGo/rollPause/rollResume`，手勢在檔案最後（跟播放的手勢放一起）。
 - `APP_VER` 與 `sw.js` 快取改為 v63。
+
+## v64（Kerwin＋Claude）：修 v63 的三個問題
+
+1. **沖洗「再洗一次」按住暫停會把照片按出來**：iPhone 長按網頁圖片會跳出預覽。沖洗與播放裡的照片、底片格都加 `-webkit-touch-callout:none` 與禁止選取／拖曳。
+2. **洗到下一行時畫面跑掉**：拿掉洗的時候自動捲到下一排底片（`scrollIntoView`），畫面固定在大照片；下面的底片格照樣一格格顯影。
+3. **按「加一句話」→ 取消 → 關掉，這週的格子縮小往上飄**：iPhone 鍵盤打開時畫面變矮，`resize` 觸發 `layoutBooth()` 用變矮的高度重算格子，iOS 還會把頁面往上推；鍵盤收起後不一定會再算回來。
+   - `layoutBooth()` 改用 `document.documentElement.clientHeight`（版面高度，鍵盤不會改變它）。
+   - `reBooth()`：輸入框有焦點時不重算；輸入框失焦 350ms 後、照片／沖洗疊層關掉後，把頁面捲回頂端再量一次。
+   - 編輯文字存檔後不在疊層開著時重畫背後頁面（會讓縮回去的動畫找不到那一格），改成 `S.dirtyView`，關掉疊層時 `afterOv()` 再重畫；取消則完全不重畫。
+- `APP_VER` 與 `sw.js` 快取改為 v64。

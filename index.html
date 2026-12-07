@@ -698,6 +698,7 @@
   .ledit .la{display:flex;align-items:center;gap:14px;margin-top:10px}
   .ledit .btn{padding:8px 18px;font-size:14px}
   .ledit .btn.paper{background:#F4EDE4;color:#2A211D;box-shadow:none}
+  #ovRoll img,#ovSlide img,#ovRoll .rfr,#ovRoll .rp{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -1252,7 +1253,9 @@ const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'
 function layoutBooth(){
   const b=$('#booth'); if(!b) return;
   const top=b.getBoundingClientRect().top+scrollY, tabs=$('#tabs').offsetHeight||70;
-  const H=Math.max(380,Math.round(innerHeight-top-tabs));
+  // 用版面高度（documentElement.clientHeight）：iPhone 鍵盤打開只會讓 innerHeight 變矮，版面高度不變，格子才不會跟著縮
+  const vh=document.documentElement.clientHeight||innerHeight;
+  const H=Math.max(380,Math.round(vh-top-tabs));
   const W=b.clientWidth||innerWidth;
   // 一條：上 padding 10 + 四格 + 三個間距 6 + 底下 34；上下各留 30 給週標與呼吸
   let fh=Math.floor((H-60-10-18-34)/4), fw=Math.round(fh*1.22);
@@ -1654,7 +1657,8 @@ async function openEntry(id,pt){
     if(entryH===h) h.develop(2.4,.12);
   }
 }
-function closeEntry(){ fx.ov.hide($('#ovEntry'),()=>{ if(entryH){ entryH.destroy(); entryH=null } }) }
+function afterOv(){ if(S.dirtyView&&!document.querySelector('.ov.show')){ S.dirtyView=false; render() } else reBooth() }
+function closeEntry(){ fx.ov.hide($('#ovEntry'),()=>{ if(entryH){ entryH.destroy(); entryH=null } afterOv() }) }
 let slideT=null, slideList=[], slideI=0, slideGen=0;
 /* 播放：用一般的 <img> 加 CSS 做顯影（不用 WebGL）。
    iPhone Safari 上 WebGL 的數量有上限、從 IndexedDB 讀出的原圖網址偶爾第一次讀不到，
@@ -1750,7 +1754,6 @@ function rollShow(){
   im.classList.remove('on'); im.src=x.img; cap.textContent=`${d.getMonth()+1}/${d.getDate()}${x.line?'・'+x.line:''}`;
   void im.offsetWidth; im.classList.add('on');
   frs.forEach((f,k)=>{ if(k<=rollI) f.classList.add('dev') });   // 洗過的就留著顯影；往回看不會退回去
-  const fr=frs[rollI]; if(fr&&rollI>0&&rollI%3===0) fr.closest('.rstrip').scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});
   rollLeft=rollMs(); rollBars(); rollRun();
 }
 function rollBars(){
@@ -1783,7 +1786,7 @@ async function rollFinish(){
   await saveSettings({rolls});
   if(S.view==='today'||S.view==='week') render();
 }
-function closeRoll(){ rollGen++; rollCur=null; clearTimeout(rollT); fx.ov.hide($('#ovRoll')) }
+function closeRoll(){ rollGen++; rollCur=null; clearTimeout(rollT); fx.ov.hide($('#ovRoll'),afterOv) }
 
 /* ---------- 滿版：點格子放大，再點一下縮回原位 ---------- */
 let fullSrc=null;
@@ -1821,7 +1824,7 @@ function openFull(id,src){
 }
 function closeFull(instant){
   const el=$('#ovFull'); if(!el.classList.contains('show')||el._hiding) return;
-  const done=()=>{ fx.ov.hide(el,()=>{ el.innerHTML='' }); fullSrc=null };
+  const done=()=>{ fx.ov.hide(el,()=>{ el.innerHTML=''; afterOv() }); fullSrc=null };
   const G=window.gsap, src=fullSrc&&document.contains(fullSrc)?fullSrc:null, r=src&&src.getBoundingClientRect();
   if(instant||!G||reducedM()||!r||!r.width){ done(); return }
   el._shrinking=true;
@@ -2508,9 +2511,10 @@ document.addEventListener('click',async ev=>{
     case 'ecancel': case 'esave':{ const e=S.entries.find(x=>x.id===d.id); if(!e) break;
       if(d.act==='esave'){ const w=a.closest('.ledit'), inp=w&&w.querySelector('input'); const nv=String(inp?inp.value:(e.line||'')).trim();
         if(nv!==(e.line||'')){ e.line=nv; e.sync='pending'; e.edited=Date.now(); await putEntry(e); syncSoon() } }
-      const ov=a.closest('.ov');
+      const ov=a.closest('.ov'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
       if(ov&&ov.id==='ovFull'){ ov.innerHTML=fullHTML(e) } else if(ov&&ov.id==='ovEntry'){ await openEntry(e.id) }
-      if(S.view==='today'||S.view==='week') render(); break }
+      if(d.act==='esave') S.dirtyView=true;   // 背後的頁面等照片關掉再重畫：開著時重畫，縮回去的動作會找不到那一格
+      break }
     case 'setuphide': await saveSettings({setupHide:true}); render(); break;
     case 'behyes': case 'behno': await consentSet({behavior:a.dataset.act==='behyes'}); syncStudy(); render(); break;
     case 'ver':{ S.verTap=(Date.now()-(S.verTapAt||0)<1500?(S.verTap||0):0)+1; S.verTapAt=Date.now();
@@ -2707,7 +2711,12 @@ window.addEventListener('popstate',()=>{
   if(backStep()) backArm();
 });
 let rsT=null;
-window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(()=>{ if(S.view==='week'&&$('#booth')){ layoutBooth(); placeBooth() } },120) });
+/* 這週的格子大小跟著畫面高度。iPhone 打字時鍵盤會把畫面變矮、還會把頁面往上推：
+   打字中（輸入框有焦點）不重算，鍵盤收起後把頁面捲回原位再量一次；疊層關掉時也再量一次。 */
+const typing=()=>{ const a=document.activeElement; return !!a&&/INPUT|TEXTAREA/.test(a.tagName) };
+function reBooth(){ if(S.view!=='week'||!$('#booth')||typing()) return; if(scrollY) scrollTo(0,0); layoutBooth(); placeBooth() }
+window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(reBooth,120) });
+document.addEventListener('focusout',ev=>{ if(/INPUT|TEXTAREA/.test((ev.target||{}).tagName||'')) setTimeout(reBooth,350) });
 
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); S.installEvt=e; if(S.settings&&S.view==='today') render() });
 document.addEventListener('visibilitychange',async()=>{ if(!document.hidden){ trackOpen(); await camPermRead(); S.notif=window.Notification?Notification.permission:'unsupported'; S.dayKey=dkey(new Date()); await ensureMoment(); if(!S.cap) render() } });
@@ -2720,7 +2729,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v63';
+const APP_VER='v64';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
