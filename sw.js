@@ -1,4 +1,4 @@
-const CACHE = 'xianying-v61';
+const CACHE = 'xianying-v62';
 const ASSETS = [
   './', './index.html', './fx.js', './manifest.webmanifest',
   './vendor/gsap.min.js', './vendor/lenis.min.js', './vendor/lenis.css', './vendor/fraunces-600.woff2', './vendor/supabase.min.js', './supabase-config.js',
@@ -25,6 +25,8 @@ self.addEventListener('fetch', e => {
 
   // 換頁：網路優先（更新才進得來），離線退回快取
   if (req.mode === 'navigate') {
+    // 只有 App 本身（/ 或 index.html）才存進快取；其他頁面（例如 dash.html）直接走網路，不能蓋掉 App
+    if (!/\/(index\.html)?$/.test(url.pathname)) return;
     e.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => {
         const copy = r.clone();

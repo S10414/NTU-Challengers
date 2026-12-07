@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Revela 數據</title>
+<link rel="icon" href="./icon-192.png">
+<style>
+  @font-face{font-family:"Fraunces";font-style:normal;font-weight:600;font-display:swap;src:url(./vendor/fraunces-600.woff2) format("woff2")}
+  :root{
+    color-scheme:light;
+    --bg:#F6EBE2; --card:#FCF7EF; --card-2:#F5E8DD; --ink:#2B211C; --ink-2:#56443A; --ink-3:#7A665A;
+    --line:rgba(43,33,28,.12); --grid:rgba(43,33,28,.08); --hero:#EBC4B8;
+    --s1:#9A4330; --s2:#1A76B2; --s3:#B07D18; --s1-soft:rgba(154,67,48,.14);
+    --tip-bg:#2B211C; --tip-ink:#FAF1E6;
+    --word:"Fraunces","Noto Serif TC",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:where(:not([data-theme="light"])){
+      color-scheme:dark;
+      --bg:#17110E; --card:#211915; --card-2:#2A201B; --ink:#F3E8DE; --ink-2:#D2C1B4; --ink-3:#A8968A;
+      --line:rgba(243,232,222,.14); --grid:rgba(243,232,222,.08); --hero:#3A2620;
+      --s1:#D2735A; --s2:#3F98D4; --s3:#C8921F; --s1-soft:rgba(210,115,90,.18);
+      --tip-bg:#F3E8DE; --tip-ink:#211915;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#17110E; --card:#211915; --card-2:#2A201B; --ink:#F3E8DE; --ink-2:#D2C1B4; --ink-3:#A8968A;
+    --line:rgba(243,232,222,.14); --grid:rgba(243,232,222,.08); --hero:#3A2620;
+    --s1:#D2735A; --s2:#3F98D4; --s3:#C8921F; --s1-soft:rgba(210,115,90,.18);
+    --tip-bg:#F3E8DE; --tip-ink:#211915;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  body{min-height:100vh}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 16px 64px}
+  header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid transparent;transition:border-color .2s}
+  header.top.stuck{border-color:var(--line)}
+  header .in{max-width:1120px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 12px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-family:var(--word);font-weight:600;font-size:26px;margin:0;letter-spacing:.005em}
+  h1 small{font-family:var(--sans);font-size:14px;font-weight:500;color:var(--ink-2);margin-left:8px;letter-spacing:.04em}
+  .meta{color:var(--ink-3);font-size:13px;margin-left:auto}
+  .tb{font:inherit;font-size:13px;color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+  .tb:hover{border-color:var(--ink-3)}
+  .tb:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid var(--s2);outline-offset:2px}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 18px}
+  .kpi{background:var(--card);border-radius:18px;padding:16px 18px;border:1px solid var(--line)}
+  .kpi .l{font-size:13px;color:var(--ink-2)}
+  .kpi .v{font-family:var(--word);font-size:40px;line-height:1.1;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-family:var(--sans);font-size:15px;color:var(--ink-3);margin-left:4px}
+  .kpi .s{font-size:12px;color:var(--ink-3)}
+  .kpi.hero{background:var(--hero);border-color:transparent}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px 16px;min-width:0}
+  .card.wide{grid-column:1/-1}
+  .tag{font-size:12px;letter-spacing:.08em;color:var(--s1);font-weight:600}
+  .card h2{font-size:18px;margin:4px 0 2px;font-weight:600}
+  .card .why{font-size:13px;color:var(--ink-2);margin:0 0 14px;line-height:1.6}
+  .row{display:flex;gap:22px;flex-wrap:wrap;margin:2px 0 12px}
+  .stat .v{font-family:var(--word);font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat .v small{font-family:var(--sans);font-size:13px;color:var(--ink-3);margin-left:3px}
+  .stat .l{font-size:12px;color:var(--ink-3);margin-top:2px}
+  .note{font-size:12px;color:var(--ink-3);margin-top:10px;line-height:1.6}
+  .empty{font-size:14px;color:var(--ink-3);background:var(--card-2);border-radius:12px;padding:18px;text-align:center;line-height:1.7}
+  .seg{display:inline-flex;background:var(--card-2);border-radius:999px;padding:3px;margin:0 0 12px}
+  .seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink-2);padding:6px 12px;border-radius:999px;cursor:pointer}
+  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--ink-2);margin:0 0 6px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+  svg.chart{display:block;width:100%;overflow:visible}
+  svg.chart text{font-family:var(--sans);font-size:11px;fill:var(--ink-3)}
+  svg.chart .grid{stroke:var(--grid);stroke-width:1}
+  svg.chart .base{stroke:var(--line);stroke-width:1}
+  svg.chart .hit{fill:transparent;cursor:default}
+  svg.chart .m.hov{opacity:.8}
+
+  .hb{display:grid;grid-template-columns:minmax(92px,auto) 1fr auto;gap:8px 10px;align-items:center;font-size:13px}
+  .hb .lab{color:var(--ink-2);white-space:nowrap}
+  .hb .bar{height:14px;background:var(--card-2);border-radius:0 4px 4px 0;position:relative}
+  .hb .bar b{position:absolute;left:0;top:0;bottom:0;background:var(--s1);border-radius:0 4px 4px 0;min-width:2px}
+  .hb .val{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hb .val small{color:var(--ink-3);margin-left:6px}
+
+  table.t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  table.t th{font-weight:500;color:var(--ink-3);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.t td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+  table.t th:first-child,table.t td:first-child{text-align:left}
+  .tscroll{overflow-x:auto;margin:0 -4px}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--ink-2)}
+
+  #tip{position:fixed;z-index:50;pointer-events:none;background:var(--tip-bg);color:var(--tip-ink);font-size:12px;line-height:1.5;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .12s;max-width:240px;white-space:nowrap}
+  #tip.on{opacity:1}
+  #tip b{font-weight:600}
+
+  /* 登入 */
+  .gate{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 24px}
+  .gate h1{font-size:30px}
+  .gate p{color:var(--ink-2);font-size:14px;line-height:1.7;margin:10px 0 18px}
+  .gate input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  .gate button{width:100%;margin-top:12px;font:inherit;font-size:15px;padding:12px;border-radius:12px;border:0;background:var(--s1);color:#FCF7EF;cursor:pointer}
+  .gate .err{color:var(--s1);font-size:13px;min-height:20px;margin-top:10px}
+
+  @media (max-width:820px){ .kpis{grid-template-columns:1fr 1fr} .grid{grid-template-columns:1fr} }
+  @media (max-width:420px){ .kpi .v{font-size:32px} .meta{width:100%;margin-left:0} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="tip" role="tooltip"></div>
+<script src="./supabase-config.js"></script>
+<script>
+/* Revela 數據頁：用團隊密碼向後端（Edge Function「dash」）拿彙總數據，全部在瀏覽器裡畫。
+   資料只來自 research 檢視表：已排除團隊測試帳號，帳號只顯示代號。 */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const API=()=>((window.SUPABASE_CONFIG||{}).url||'').replace(/\/$/,'')+'/functions/v1/dash';
+const fmt=n=>n==null||Number.isNaN(n)?'—':Number(n).toLocaleString('zh-TW');
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+const md=d=>{ const x=String(d).slice(5).split('-'); return `${+x[0]}/${+x[1]}` };
+const dur=s=>s==null?'—':s<60?`${Math.round(s)} 秒`:s<3600?`${Math.round(s/60)} 分`:s<86400?`${(s/3600).toFixed(1)} 小時`:`${(s/86400).toFixed(1)} 天`;
+const quant=(a,q)=>{ if(!a.length) return null; const s=a.slice().sort((x,y)=>x-y), i=(s.length-1)*q, lo=Math.floor(i), hi=Math.ceil(i); return s[lo]+(s[hi]-s[lo])*(i-lo) };
+let D=null, DEF=LS.get('rv-dash-def')||'slots';
+
+/* ---------- 提示框 ---------- */
+const tip=$('#tip');
+function showTip(ev,html){ tip.innerHTML=html; tip.classList.add('on'); moveTip(ev) }
+function moveTip(ev){ const r=tip.getBoundingClientRect(); let x=ev.clientX+14, y=ev.clientY-r.height-12; if(x+r.width>innerWidth-8) x=ev.clientX-r.width-14; if(y<8) y=ev.clientY+16; tip.style.left=x+'px'; tip.style.top=y+'px' }
+function hideTip(){ tip.classList.remove('on') }
+document.addEventListener('pointerover',ev=>{ const t=ev.target.closest('[data-tip]'); if(t){ showTip(ev,t.dataset.tip); const m=t.previousElementSibling; if(m&&m.classList.contains('m')) m.classList.add('hov') } });
+document.addEventListener('pointermove',ev=>{ if(tip.classList.contains('on')&&ev.target.closest('[data-tip]')) moveTip(ev) });
+document.addEventListener('pointerout',ev=>{ const t=ev.target.closest('[data-tip]'); if(t){ hideTip(); const m=t.previousElementSibling; if(m&&m.classList.contains('m')) m.classList.remove('hov') } });
+
+/* ---------- 圖 ---------- */
+// 上面圓角 4px、底部貼齊基線的長條
+const barPath=(x,y,w,h,r=4)=>{ if(h<=0) return ''; r=Math.min(r,w/2,h); return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z` };
+function niceMax(v){ if(v<=4) return Math.max(1,Math.ceil(v)); const p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p }
+// 直條圖：series=[{key,name,color}]，堆疊；rows=[{label, tip, [key]:value}]
+// 圖先放佔位，畫面排好後再依實際寬度畫（字才不會跟著縮放變小）
+let CH=[];
+function vbars(rows,series,o={}){ if(!rows.length) return ''; CH.push([rows,series,o]); return `<div class="vc" data-c="${CH.length-1}"></div>` }
+function drawCharts(){ document.querySelectorAll('.vc').forEach(el=>{ const a=CH[+el.dataset.c]; if(a) el.innerHTML=vbarsSvg(a[0],a[1],Object.assign({w:el.clientWidth},a[2])) }) }
+let rzT=null; addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(drawCharts,120) });
+function vbarsSvg(rows,series,{h=180,w=640}={}){
+  const W=Math.max(260,w), pl=30, pr=6, pt=10, pb=26, ih=h-pt-pb, iw=W-pl-pr;
+  const tot=rows.map(r=>series.reduce((a,s)=>a+(r[s.key]||0),0)), mx=niceMax(Math.max(...tot,1));
+  const step=iw/rows.length, bw=Math.max(3,Math.min(36,step*.62));
+  const ticks=mx<=4?[0,mx]:[0,mx/2,mx];   // 人數、次數只標整數
+  let g=ticks.map(v=>{ const y=pt+ih-ih*v/mx; return `<line class="${v?'grid':'base'}" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>` }).join('');
+  const every=Math.ceil(rows.length/(W/56));
+  rows.forEach((r,i)=>{
+    const cx=pl+step*i+step/2, x=cx-bw/2;
+    // 由下往上疊；段與段之間留 2px 底色空隙，只有最上面那段圓角
+    const vis=series.map(s=>({s,hh:ih*(r[s.key]||0)/mx})).filter(p=>p.hh>0);
+    let acc=pt+ih, segs='';
+    vis.forEach((p,k)=>{ const y=acc-p.hh, hh=Math.max(0,p.hh-(k?2:0));
+      segs+=k===vis.length-1?`<path d="${barPath(x,y,bw,hh)}" style="fill:${p.s.color}"/>`:`<rect x="${x}" y="${y}" width="${bw}" height="${hh}" style="fill:${p.s.color}"/>`; acc=y });
+    const tipHtml=r.tip||`<b>${esc(r.label)}</b><br>`+series.map(s=>`${esc(s.name)}：${fmt(r[s.key]||0)}`).join('<br>');
+    g+=`<g class="m">${segs}</g><rect class="hit" data-tip="${esc(tipHtml)}" x="${pl+step*i}" y="${pt}" width="${step}" height="${ih}"/>`;   // 感應區比長條大，蓋在最上面
+    if(i%every===0) g+=`<text x="${cx}" y="${h-8}" text-anchor="middle">${esc(r.label)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${h}" role="img" aria-label="長條圖">${g}</svg>`;
+}
+// 橫條（排名／漏斗）：items=[{label,value,sub}]
+function hbars(items,{max,color}={}){
+  const mx=max||Math.max(1,...items.map(x=>x.value));
+  return `<div class="hb">${items.map(x=>`<span class="lab">${esc(x.label)}</span><span class="bar"><b style="width:${x.value/mx*100}%;${color?`background:${color}`:''}"></b></span><span class="val">${fmt(x.value)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span>`).join('')}</div>`;
+}
+const stat=(v,l,unit='')=>`<div class="stat"><div class="v">${v}${unit?`<small>${unit}</small>`:''}</div><div class="l">${l}</div></div>`;
+const empty=t=>`<div class="empty">${t}</div>`;
+const card=(tag,title,why,body,wide)=>`<section class="card${wide?' wide':''}"><div class="tag">${tag}</div><h2>${title}</h2><p class="why">${why}</p>${body}</section>`;
+// 把日期補成連續的（沒資料的那天補 0）
+function fillDays(rows,key='day'){
+  if(!rows.length) return rows;
+  const m=new Map(rows.map(r=>[String(r[key]).slice(0,10),r])), out=[];
+  let d=new Date(String(rows[0][key]).slice(0,10)+'T00:00:00Z'); const end=new Date(String(rows[rows.length-1][key]).slice(0,10)+'T00:00:00Z');
+  while(d<=end){ const k=d.toISOString().slice(0,10); out.push(m.get(k)||{[key]:k}); d=new Date(d.getTime()+864e5) }
+  return out;
+}
+
+/* ---------- 頁面 ---------- */
+const OB=['第 1 題','第 2 題','第 3 題','說中你','換個方式','示範','選習慣','按下開始'];
+const Q1={hoard:'拍很多，很少回看',post:'發限動或貼文',write:'寫日記或備忘錄',none:'沒有特別記錄'};
+const NOTIF={granted:'允許',denied:'拒絕',dismissed:'沒選就關掉'};
+const OBS_RX={interesting:'有意思',meh:'普通',wrong:'不對',yes:'是',no:'不是'};
+const PEER_RX={felt:'有被陪伴到',notfit:'不太適合',report:'檢舉'};
+
+function view(){
+  CH=[];
+  const s=D.summary||{}, c1=D.cp1||{}, c2=D.cp2||{}, c4=D.cp4||{}, c5=D.cp5||{}, c6=D.cp6||{}, rt=D.retention||{};
+  const totalEntries=(D.people||[]).reduce((a,p)=>a+(+p.entries||0),0);
+  const at=new Date(D.at);
+  const behNote=s.in_study_behavior?'':'<div class="note">使用行為（打開、通知、沖洗、交換一句話）要等參與者同意同意書新增的那一項後才開始記，所以這幾格可能還是空的。</div>';
+
+  // KPI
+  const kpis=`<div class="kpis">
+    <div class="kpi hero"><div class="l">研究參與者</div><div class="v">${fmt(s.in_study)}<small>人</small></div><div class="s">其中 ${fmt(s.in_study_behavior)} 人同意記錄使用行為</div></div>
+    <div class="kpi"><div class="l">有在用的人</div><div class="v">${fmt(rt.users)}<small>人</small></div><div class="s">至少一天有留下紀錄或打開 App</div></div>
+    <div class="kpi"><div class="l">紀錄總數</div><div class="v">${fmt(totalEntries)}<small>則</small></div><div class="s">${fmt(s.cp2_user_days)} 個「人×天」</div></div>
+    <div class="kpi"><div class="l">隔天還回來</div><div class="v">${pct(rt.d1,rt.d1_base)}</div><div class="s">${fmt(rt.d1)}／${fmt(rt.d1_base)} 人；第 7 天 ${pct(rt.d7,rt.d7_base)}（${fmt(rt.d7)}／${fmt(rt.d7_base)}）</div></div>
+  </div>`;
+
+  // 開場
+  const fn=D.funnel||[], f0=(fn.find(x=>x.step===0)||{}).n||0;
+  const cp0=card('開場','開場三題，有沒有人中途離開','每支手機到過每一步就加一，沒有帳號資料。看哪一步掉最多人。',
+    fn.length?hbars(OB.map((l,i)=>{ const n=(fn.find(x=>x.step===i)||{}).n||0; return {label:l,value:n,sub:i?pct(n,f0):''} }),{max:f0||undefined})
+      +`<div class="note">百分比是相對於第 1 題的人數。</div>`:empty('還沒有新使用者走過開場（v61 之後才開始記）。'));
+
+  // 檢查點 1
+  const secs=c1.secs||[];
+  const B=[['1 分鐘內',0,60],['1–10 分',60,600],['10–60 分',600,3600],['1–24 小時',3600,86400],['超過 1 天',86400,1e12]];
+  const ty=c1.types||{};
+  const cp1=card('檢查點 1','首次破冰','從答完開場三題，到留下第一則（不算從相簿補的）要多久。',
+    `<div class="row">${stat(`${fmt(c1.reached)}<small>／${fmt(c1.users)}</small>`,'已經留下第一則')}${stat(dur(quant(secs,.5)),'中位數')}${stat(`${fmt(ty.photo||0)}・${fmt(ty.both||0)}・${fmt(ty.text||0)}`,'只有照片・照片＋一句・只有文字')}</div>`
+    +(secs.length?hbars(B.map(([l,a,b])=>({label:l,value:secs.filter(x=>x>=a&&x<b).length}))):empty('還沒有人留下第一則。'))
+    +(Object.keys(c1.q1||{}).length?`<div class="note">開場第 1 題「你平常怎麼留下生活」：${Object.entries(c1.q1).map(([k,n])=>`${esc(Q1[k]||k)} ${n}`).join('、')}</div>`:''));
+
+  // 檢查點 2
+  const dist=DEF==='slots'?(c2.slots||{}):(c2.entries||{}), distN=Object.values(dist).reduce((a,b)=>a+b,0);
+  const hit=dist['4']||0;
+  const byDay=fillDays(c2.by_day||[]).map(r=>{ const u=r.users||0, k=DEF==='slots'?(r.s4||0):(r.e4||0); return {label:md(r.day),hit:k,rest:Math.max(0,u-k),tip:`<b>${md(r.day)}</b><br>有記錄的人：${fmt(u)}<br>達到四張：${fmt(k)}（${pct(k,u)}）`} });
+  const cp2=card('檢查點 2','單日滿載：一天四張','每個「人×天」填到第幾張。卡在第 2 張的人多，代表門檻太高。',
+    `<div class="seg" role="tablist"><button data-def="slots" class="${DEF==='slots'?'on':''}" role="tab" aria-selected="${DEF==='slots'}">四格都填滿</button><button data-def="entries" class="${DEF==='entries'?'on':''}" role="tab" aria-selected="${DEF==='entries'}">存滿 4 則</button></div>
+     <div class="row">${stat(pct(hit,distN),'達到四張的「人×天」')}${stat(`${fmt(hit)}<small>／${fmt(distN)}</small>`,'人×天')}</div>`
+    +(distN?hbars(['1','2','3','4'].map(k=>({label:DEF==='slots'?`填了 ${k} 格`:k==='4'?'4 則以上':`${k} 則`,value:dist[k]||0,sub:pct(dist[k]||0,distN)}))):empty('還沒有紀錄。'))
+    +(byDay.length>1?`<div style="margin-top:16px"><div class="legend"><span><i style="background:var(--s1)"></i>達到四張</span><span><i style="background:var(--s1-soft)"></i>有記錄但沒到四張</span></div>${vbars(byDay,[{key:'hit',name:'達到四張',color:'var(--s1)'},{key:'rest',name:'沒到四張',color:'var(--s1-soft)'}],{h:160})}</div>`:'')
+    +`<div class="note">「四格都填滿」照 App 的規則：小題目補進日常／身邊的人／所在之處的空格，習慣那格不借。用哪個定義由組員決定。</div>`);
+
+  // 檢查點 3
+  const n3=D.cp3||[], grp=k=>n3.filter(x=>x.status===k).reduce((a,x)=>a+x.n,0), n3t=n3.reduce((a,x)=>a+x.n,0);
+  const plat=x=>x.platform==='ios'?(x.standalone?'iPhone 主畫面':'iPhone 瀏覽器'):x.platform==='android'?(x.standalone?'Android 主畫面':'Android 瀏覽器'):'其他';
+  const plats=[...new Set(n3.map(plat))];
+  const cp3=card('檢查點 3','通知態度','按下「時刻到了要通知你嗎？→ 好」之後的選擇。拒絕的人多，代表太早問了。',
+    n3t?`<div class="row">${['granted','denied','dismissed'].map(k=>stat(pct(grp(k),n3t),NOTIF[k]+`（${grp(k)}）`)).join('')}</div>
+      <div class="tscroll"><table class="t"><thead><tr><th>裝置</th><th>允許</th><th>拒絕</th><th>沒選</th></tr></thead><tbody>${plats.map(p=>`<tr><td>${p}</td>${['granted','denied','dismissed'].map(k=>`<td>${fmt(n3.filter(x=>plat(x)===p&&x.status===k).reduce((a,x)=>a+x.n,0))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="note">iPhone 只有加到主畫面才能開通知，瀏覽器裡的「拒絕」多半不是不想收。</div>`:empty('還沒有人回答過通知。')+behNote);
+
+  // 檢查點 4
+  const lat=(c4.latency||[]).map(Number), rx=c4.reactions||{}, rxN=Object.values(rx).reduce((a,b)=>a+b,0);
+  const d4=fillDays(c4.by_day||[]).map(r=>({label:md(r.day),spoke:r.spoke||0,silent:r.silent||0}));
+  const cp4=card('檢查點 4','顯影：有沒有說中','按「看一次」的次數、它開口還是沉默，以及使用者的回饋。',
+    c4.calls?`<div class="row">${stat(fmt(c4.calls),'次')}${stat(pct(c4.spoke,c4.calls),'有開口')}${stat(lat.length?(quant(lat,.5)/1000).toFixed(1):'—','等待中位數','秒')}${stat(lat.length?(quant(lat,.9)/1000).toFixed(1):'—','最慢的 10%','秒')}</div>
+      ${d4.length>1?`<div class="legend"><span><i style="background:var(--s1)"></i>開口</span><span><i style="background:var(--s2)"></i>沉默</span></div>${vbars(d4,[{key:'spoke',name:'開口',color:'var(--s1)'},{key:'silent',name:'沉默',color:'var(--s2)'}],{h:150})}`:''}
+      ${rxN?`<div style="margin-top:12px">${hbars(Object.entries(rx).map(([k,n])=>({label:OBS_RX[k]||k,value:n,sub:pct(n,rxN)})))}</div>`:'<div class="note">還沒有人按回饋。</div>'}
+      <div class="note">開口時「說」${fmt(c4.say)} 次、「問」${fmt(c4.ask)} 次；有 ${fmt(c4.replies)} 則補充回應。等待時間從 v61 開始記。</div>`:empty('還沒有人讓顯影看過。'));
+
+  // 檢查點 5
+  const prx=c5.reactions||{}, prxN=Object.values(prx).reduce((a,b)=>a+b,0);
+  const cp5=card('檢查點 5','交換一句話','有沒有讓人隔天主動回來。',
+    `<div class="row">${stat(fmt(c5.requests),'請求一句話')}${stat(fmt(c5.sent),'送出','次')}${stat(fmt(c5.opened),'打開收到的話','次')}${stat(pct(c5.senders_back,c5.senders),'送出後隔天回來')}</div>`
+    +(prxN?hbars(Object.entries(prx).map(([k,n])=>({label:PEER_RX[k]||k,value:n,sub:pct(n,prxN)}))):'')
+    +`<div class="note">「請求」與收到後的反應來自後端，從一開始就有；送出、打開與回訪要同意使用行為後才記。${c5.sent?`從「現在就要」送出的有 ${fmt(c5.sent_instant)} 次。`:''}</div>`);
+
+  // 檢查點 6
+  const cp6=card('檢查點 6','週期閉環：沖洗上週的底片','有多少人願意回來看完整一週，以及「沒達到每週目標也照樣沖洗」的比例。',
+    c6.washes?`<div class="row">${stat(fmt(c6.washes),'次沖洗')}${stat(fmt(c6.users),'人')}${stat(c6.avg_photos??'—','平均每週','張')}${stat(pct(c6.from_home,c6.washes),'從首頁卡片進來')}</div>
+      ${hbars([{label:'有達到每週目標',value:c6.achieved},{label:'沒達到也沖洗',value:c6.not_achieved},{label:'沒設目標',value:c6.no_goal}])}`:empty('還沒有人沖洗過。')+behNote);
+
+  // 每天有在用的人
+  const act=fillDays(D.active||[]).map(r=>({label:md(r.day),n:r.n||0,tip:`<b>${md(r.day)}</b><br>有活動的人：${fmt(r.n||0)}`}));
+  const cpA=card('回訪','每天有在用的人','當天有留下紀錄（不算補的）或打開 App 的人數。',
+    act.length?vbars(act,[{key:'n',name:'人數',color:'var(--s1)'}],{h:170}):empty('還沒有資料。'),true);
+
+  // 每個人
+  const ppl=(D.people||[]).slice().sort((a,b)=>String(b.last).localeCompare(String(a.last)));
+  const cpP=card('參與者','每個人的狀況','帳號只顯示代號，看不到 email、照片或文字。',
+    ppl.length?`<div class="tscroll"><table class="t"><thead><tr><th>代號</th><th>第一天</th><th>最近一天</th><th>有活動的天數</th><th>紀錄</th><th>平均格數</th><th>顯影</th><th>打開</th></tr></thead><tbody>
+      ${ppl.map(p=>`<tr><td><code>${esc(p.pid)}</code></td><td>${md(p.first)}</td><td>${md(p.last)}</td><td>${fmt(p.days)}</td><td>${fmt(p.entries)}</td><td>${p.avg_slots??'—'}</td><td>${fmt(p.observe)}</td><td>${fmt(p.opens)}</td></tr>`).join('')}</tbody></table></div>`:empty('還沒有資料。'),true);
+
+  $('#app').innerHTML=`<header class="top"><div class="in"><h1>Revela<small>數據</small></h1>
+      <span class="meta">更新於 ${at.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}・已排除團隊測試帳號</span>
+      <button class="tb" data-act="reload">重新整理</button><button class="tb" data-act="logout">登出</button></div></header>
+    <main class="wrap">${kpis}<div class="grid">${cpA}${cp0}${cp1}${cp2}${cp3}${cp4}${cp5}${cp6}${cpP}</div></main>`;
+  drawCharts();
+}
+
+function gate(msg){
+  $('#app').innerHTML=`<form class="gate" id="gate"><h1>Revela<small style="font-family:var(--sans);font-size:14px;color:var(--ink-2);margin-left:8px">數據</small></h1>
+    <p>輸入團隊密碼。這個密碼是在 Supabase 的 Edge Function Secrets 裡設定的 <code>DASH_KEY</code>。</p>
+    <input id="key" type="password" autocomplete="current-password" placeholder="團隊密碼" aria-label="團隊密碼">
+    <button type="submit">看數據</button><div class="err" role="alert">${esc(msg||'')}</div></form>`;
+  const k=$('#key'); k.focus();
+  $('#gate').addEventListener('submit',e=>{ e.preventDefault(); const v=k.value.trim(); if(v){ LS.set('rv-dash-key',v); load() } });
+}
+async function load(){
+  const key=LS.get('rv-dash-key'); if(!key) return gate();
+  const b=document.querySelector('[data-act=reload]'); if(b){ b.textContent='更新中…'; b.disabled=true }
+  try{
+    const r=await fetch(API(),{method:'POST',headers:{'x-dash-key':key,'apikey':(window.SUPABASE_CONFIG||{}).anonKey||''}});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401){ LS.del('rv-dash-key'); return gate('密碼不對。') }
+    if(r.status===503&&j.error==='not_configured') return gate('後端還沒設定密碼：到 Supabase → Edge Functions → Secrets 新增 DASH_KEY（至少 8 個字）。');
+    if(!r.ok) throw new Error(j.error||r.status);
+    D=j; view();
+  }catch(err){ console.error(err); if(D) view(); else gate('連不上，等一下再試。') }
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act],[data-def]'); if(!a) return;
+  if(a.dataset.def){ DEF=a.dataset.def; LS.set('rv-dash-def',DEF); view(); return }
+  if(a.dataset.act==='reload') load();
+  if(a.dataset.act==='logout'){ LS.del('rv-dash-key'); D=null; gate() }
+});
+addEventListener('scroll',()=>{ const h=$('header.top'); if(h) h.classList.toggle('stuck',scrollY>4) },{passive:true});
+load();
+</script>
+</body>
+</html>

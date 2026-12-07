@@ -412,3 +412,13 @@ from research.cp5_quote q
 left join research.daily_active a on a.pid = q.pid and a.day = q.day + 1
 where q.action_type = 'sent';
 ```
+
+## v62：數據頁（dash.html）
+
+網址：`https://s10414.github.io/NTU-Challengers/dash.html`（App 裡沒有連結，搜尋引擎也不收）。
+
+- 打開後輸入團隊密碼。密碼是 Supabase → Edge Functions → Secrets 裡的 `DASH_KEY`（自己設，至少 8 個字），只存在後端，不在程式碼裡。
+- 頁面向 Edge Function `dash` 要一份彙總（`public.dash_json()`，只讀 `research.*` 檢視表）：已排除團隊測試帳號，每個人只顯示代號。
+- 內容：參與人數、隔天／第 7 天回來的比例、每天有在用的人、開場流失、六個檢查點、每個參與者的狀況。檢查點 2 可以切換「四格都填滿／存滿 4 則」。
+- 換密碼：到 Secrets 改 `DASH_KEY`，舊密碼馬上失效。
+- Service Worker 只快取 App 本身（`/`、`index.html`），其他頁面直接走網路。
