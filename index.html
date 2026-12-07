@@ -687,6 +687,17 @@
   .libask p{margin:0 0 10px}
   .libask .la{display:flex;flex-wrap:wrap;gap:8px}
   .libask .btn{padding:9px 14px;font-size:14px}
+  .rbars{display:flex;gap:4px;width:min(70vw,290px);margin:0 auto 14px}
+  .rbars[hidden]{display:none}
+  .rbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,240,230,.28);overflow:hidden}
+  .rbars b{display:block;height:100%;width:0;background:#FBF1E6}
+  #ovRoll .rprint{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .eacts{display:flex;gap:18px;flex-wrap:wrap}
+  .ledit{margin:0 0 10px}
+  .ledit input.line{all:unset;box-sizing:border-box;width:100%;padding:11px 16px;border-radius:var(--r-pill);font-size:15px;line-height:1.5;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);color:inherit;-webkit-user-select:text;user-select:text}
+  .ledit .la{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .ledit .btn{padding:8px 18px;font-size:14px}
+  .ledit .btn.paper{background:#F4EDE4;color:#2A211D;box-shadow:none}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -1629,10 +1640,10 @@ async function openEntry(id,pt){
   $('#ovEntry').innerHTML=`<div class="in">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:var(--serif);letter-spacing:.08em">${esc(themeName(e.theme))}</span><button class="link" data-act="eclose">關掉</button></div>
     <div class="big" id="entryBig"></div>
-    <p class="line">${e.line?esc(e.line):'<span style="opacity:.6">（沒有寫字）</span>'}</p>
+    <div data-lwrap="${e.id}"><p class="line">${e.line?esc(e.line):'<span style="opacity:.6">（沒有寫字）</span>'}</p></div>
     <div class="meta">${fmtDate(d)} ${fmtTime(e.ts)}${e.moment?' · 那天的時刻':''}${e.late?' · 晚了一點':''}</div>
     ${sibs.length>1?`<div class="sibs"><span>這一格有 ${sibs.length} 張</span>${sibs.map(x=>`<button class="${x.id===e.id?'on':''}" data-act="open" data-id="${x.id}" aria-label="${fmtTime(x.ts)}">${x.img?`<img src="${x.img}" alt="">`:''}</button>`).join('')}</div>`:''}
-    <div><button class="link" data-act="edel" data-id="${e.id}">刪掉這一則</button></div>
+    <div class="eacts"><button class="link" data-act="eedit" data-id="${e.id}">${e.line?'編輯文字':'加一句話'}</button><button class="link" data-act="edel" data-id="${e.id}">刪掉這一則</button></div>
   </div>`;
   const ove=$('#ovEntry');
   if(!ove.classList.contains('show')||ove._hiding) fx.ov.show(ove,pt?{from:pt}:{});
@@ -1717,6 +1728,7 @@ async function openRoll(off,replay){
     <div class="rtop"><button class="rx" data-act="rollclose" aria-label="關閉">✕</button></div>
     <h2 class="rh">${off===-1?'上週・':''}${weekRange(off)}</h2>
     <p class="redge">REVELA 400 ・ ${list.length} EXP</p>
+    <div class="rbars" id="rBars" ${done?'hidden':''}>${list.map(()=>'<i><b></b></i>').join('')}</div>
     <div class="rprint${done?' gone':''}" id="rPrint"><div class="rp"><img id="rpImg" alt=""><span id="rpCap"></span></div></div>
     <div class="rnote" id="rollNote"></div>
     <div class="sheet">${rows.map((r,ri)=>`<div class="rstrip">${r.map((x,ci)=>{ const n=ri*3+ci+1; return `<button class="rfr${done?' dev':''}" data-act="open" data-id="${x.id}" aria-label="${md(x)}${x.line?'，'+esc(x.line):''}"><img src="${x.img}" alt="" loading="lazy"><span class="rn">${n}</span><span class="rd">${md(x)}</span></button>` }).join('')}</div>`).join('')}</div>
@@ -1725,27 +1737,53 @@ async function openRoll(off,replay){
   </div>`;
   fx.ov.show(ov); ov.scrollTop=0;
   if(done) return;
-  const frs=[...ov.querySelectorAll('.rfr')], im=$('#rpImg'), cap=$('#rpCap');
   await sleep(reducedMotion()?0:700);
-  for(let k=0;k<frs.length;k++){
-    if(gen!==rollGen) return;
-    const x=list[k], d=parseD(x.date);
-    im.classList.remove('on'); im.src=x.img; cap.textContent=`${d.getMonth()+1}/${d.getDate()}${x.line?'・'+x.line:''}`;
-    void im.offsetWidth; im.classList.add('on'); frs[k].classList.add('dev');
-    if(k>0&&k%3===0) frs[k].closest('.rstrip').scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});
-    await sleep(reducedMotion()?0:(frs.length>12?1100:1700));
-  }
-  if(gen===rollGen) rollFinish();
+  if(gen!==rollGen) return;
+  rollCur=list; rollI=0; rollPaused=false; rollShow();
+}
+/* 沖洗的節奏跟「播放」一樣：自動往下洗；點右邊下一張、點左邊上一張、按住暫停（手勢在檔案最後） */
+let rollEndT=0, rollCur=null, rollI=0, rollT=null, rollT0=0, rollLeft=0, rollPaused=false, rollDown=null;
+const rollMs=()=>reducedMotion()?600:(rollCur&&rollCur.length>12?1100:1700);
+function rollShow(){
+  const ov=$('#ovRoll'), frs=[...ov.querySelectorAll('.rfr')], im=$('#rpImg'), cap=$('#rpCap'), x=rollCur[rollI]; if(!x||!im) return;
+  const d=parseD(x.date);
+  im.classList.remove('on'); im.src=x.img; cap.textContent=`${d.getMonth()+1}/${d.getDate()}${x.line?'・'+x.line:''}`;
+  void im.offsetWidth; im.classList.add('on');
+  frs.forEach((f,k)=>{ if(k<=rollI) f.classList.add('dev') });   // 洗過的就留著顯影；往回看不會退回去
+  const fr=frs[rollI]; if(fr&&rollI>0&&rollI%3===0) fr.closest('.rstrip').scrollIntoView({block:'nearest',behavior:reducedMotion()?'auto':'smooth'});
+  rollLeft=rollMs(); rollBars(); rollRun();
+}
+function rollBars(){
+  const bs=[...document.querySelectorAll('#rBars b')];
+  bs.forEach((b,k)=>{ b.style.transition='none'; b.style.width=k<rollI?'100%':'0' });
+  const cur=bs[rollI]; if(!cur) return;
+  if(rollPaused){ return }
+  void cur.offsetWidth; cur.style.transition=`width ${rollLeft}ms linear`; cur.style.width='100%';
+}
+function rollRun(){ clearTimeout(rollT); if(rollPaused) return; rollT0=Date.now(); const g=rollGen; rollT=setTimeout(()=>{ if(g===rollGen) rollGo(1) },rollLeft) }
+function rollGo(dir){
+  if(!rollCur) return; clearTimeout(rollT); const n=rollI+dir;
+  if(n>=rollCur.length){ rollCur=null; return rollFinish() }
+  rollI=Math.max(0,n); rollShow();
+}
+function rollPause(){
+  if(!rollCur||rollPaused) return; rollPaused=true; clearTimeout(rollT); rollLeft=Math.max(200,rollLeft-(Date.now()-rollT0));
+  const b=document.querySelectorAll('#rBars b')[rollI]; if(b){ const w=getComputedStyle(b).width; b.style.transition='none'; b.style.width=w }
+}
+function rollResume(){
+  if(!rollCur||!rollPaused) return; rollPaused=false;
+  const b=document.querySelectorAll('#rBars b')[rollI]; if(b){ void b.offsetWidth; b.style.transition=`width ${rollLeft}ms linear`; b.style.width='100%' }
+  rollRun();
 }
 async function rollFinish(){
-  rollGen++;
+  rollGen++; rollCur=null; rollEndT=Date.now(); clearTimeout(rollT); const rb=$('#rBars'); if(rb) rb.hidden=true;
   const ov=$('#ovRoll'); ov.querySelectorAll('.rfr').forEach(f=>f.classList.add('dev'));
   const pr=$('#rPrint'), ac=$('#rActs'), sk=$('#rSkip'); if(pr) pr.classList.add('gone'); if(ac) ac.hidden=false; if(sk) sk.hidden=true;
   const rolls=Object.assign({},(S.settings&&S.settings.rolls)||{}); rolls[rollKey(rollOff)]=Date.now();
   await saveSettings({rolls});
   if(S.view==='today'||S.view==='week') render();
 }
-function closeRoll(){ rollGen++; fx.ov.hide($('#ovRoll')) }
+function closeRoll(){ rollGen++; rollCur=null; clearTimeout(rollT); fx.ov.hide($('#ovRoll')) }
 
 /* ---------- 滿版：點格子放大，再點一下縮回原位 ---------- */
 let fullSrc=null;
@@ -1756,10 +1794,10 @@ function fullHTML(e){
     ${e.img?`<img class="ph" src="${e.img}" alt="${esc(e.line||'照片')}" data-act="fullclose">`:`<div class="ph txt" data-act="fullclose">${esc(e.line||themeName(e.theme))}</div>`}
     <div class="fbar"><span class="t">${esc(themeName(e.theme))}</span><button class="link" data-act="fullclose">關掉</button></div>
     <div class="info">
-      ${e.img&&e.line?`<p class="line">${esc(e.line)}</p>`:''}
+      <div data-lwrap="${e.id}">${e.img&&e.line?`<p class="line">${esc(e.line)}</p>`:''}</div>
       <div class="meta">${fmtDate(d)} ${fmtTime(e.ts)}${e.moment?' · 那天的時刻':''}${e.late?' · 晚了一點':''}</div>
       ${sibs.length>1?`<div class="sibs"><span>這一格有 ${sibs.length} 張</span>${sibs.map(x=>`<button class="${x.id===e.id?'on':''}" data-act="fullsib" data-id="${x.id}" aria-label="${fmtTime(x.ts)}">${x.img?`<img src="${x.img}" alt="">`:''}</button>`).join('')}</div>`:''}
-      <button class="link" data-act="fulldel" data-id="${e.id}">刪掉這一則</button>
+      <div class="eacts"><button class="link" data-act="eedit" data-id="${e.id}">${e.line?'編輯文字':'加一句話'}</button><button class="link" data-act="fulldel" data-id="${e.id}">刪掉這一則</button></div>
     </div>`;
 }
 function openFull(id,src){
@@ -2464,6 +2502,15 @@ document.addEventListener('click',async ev=>{
     case 'install': if(S.installEvt){ S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt=null; render() } break;
     case 'libmove': if(S.cap&&S.cap.libAsk){ const q=S.cap.libAsk; S.cap.line=($('[data-line]')||{}).value||S.cap.line; S.cap.date=q.got===dkey(new Date())?null:q.got; await useCapFile(q.f,true,q.shotAt,'exif') } break;
     case 'libkeep': if(S.cap&&S.cap.libAsk){ const q=S.cap.libAsk; S.cap.line=($('[data-line]')||{}).value||S.cap.line; await useCapFile(q.f,true,null,'user') } break;
+    case 'eedit':{ const e=S.entries.find(x=>x.id===d.id), w=e&&a.closest('.ov')&&a.closest('.ov').querySelector(`[data-lwrap="${d.id}"]`); if(!w) break;
+      w.innerHTML=`<div class="ledit"><input class="line" maxlength="40" placeholder="一句話就好。" value="${esc(e.line||'')}" data-eline="1"><div class="la"><button class="btn paper" data-act="esave" data-id="${e.id}">儲存</button><button class="link" data-act="ecancel" data-id="${e.id}">取消</button></div></div>`;
+      a.hidden=true; const inp=w.querySelector('input'); inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length); break }
+    case 'ecancel': case 'esave':{ const e=S.entries.find(x=>x.id===d.id); if(!e) break;
+      if(d.act==='esave'){ const w=a.closest('.ledit'), inp=w&&w.querySelector('input'); const nv=String(inp?inp.value:(e.line||'')).trim();
+        if(nv!==(e.line||'')){ e.line=nv; e.sync='pending'; e.edited=Date.now(); await putEntry(e); syncSoon() } }
+      const ov=a.closest('.ov');
+      if(ov&&ov.id==='ovFull'){ ov.innerHTML=fullHTML(e) } else if(ov&&ov.id==='ovEntry'){ await openEntry(e.id) }
+      if(S.view==='today'||S.view==='week') render(); break }
     case 'setuphide': await saveSettings({setupHide:true}); render(); break;
     case 'behyes': case 'behno': await consentSet({behavior:a.dataset.act==='behyes'}); syncStudy(); render(); break;
     case 'ver':{ S.verTap=(Date.now()-(S.verTapAt||0)<1500?(S.verTap||0):0)+1; S.verTapAt=Date.now();
@@ -2479,7 +2526,8 @@ document.addEventListener('click',async ev=>{
     case 'camretry': if(S.cap){ CAM.gen++; CAM.starting=false; CAM.stop(); S.cap.noGUM=false; S.cap.step='cam'; S.cap.camErr=''; renderCap() } break;
     case 'camopen': if(S.cap){ S.cap.line=($('[data-line]')||{}).value||S.cap.line; S.cap.step='cam'; S.cap.camErr=''; renderCap() } break;
     case 'capsave': S.cap.line=$('[data-line]').value; await saveCap(); break;
-    case 'open':{ const r=a.getBoundingClientRect(); openEntry(d.id,{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
+    case 'open': if(a.closest('#ovRoll')&&(rollCur||Date.now()-rollEndT<700)) break;   // 洗的時候點畫面是換張；洗完那一下大照片收起來，底片格會滑到手指下，不要誤開
+   { const r=a.getBoundingClientRect(); openEntry(d.id,{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
     case 'wday': goDay(Number(d.i)); break;
     case 'mday':{ const k=d.date, r=a.getBoundingClientRect(), pt={x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
       if(S.entries.some(e=>e.date===k)) openDay(k); else if(k===dkey(new Date())) openCap('daily',false,pt); else openCap('daily',false,pt,k); break }
@@ -2582,6 +2630,9 @@ document.addEventListener('change',async ev=>{
     await useCapFile(f,fromLib,shotAt,fromLib?(shotAt?'exif':'none'):'live') }
 });
 document.addEventListener('input',ev=>{ if(ev.target.matches('[data-line]')&&S.cap) S.cap.line=ev.target.value });
+document.addEventListener('keydown',ev=>{ if(!ev.target.matches||!ev.target.matches('[data-eline]')) return;
+  const w=ev.target.closest('.ledit'); if(ev.key==='Enter'&&!ev.isComposing){ ev.preventDefault(); w.querySelector('[data-act=esave]').click() }
+  else if(ev.key==='Escape'){ ev.stopPropagation(); w.querySelector('[data-act=ecancel]').click() } },true);
 /* 播放：點左右換張、按住暫停 */
 (()=>{ const ov=$('#ovSlide');
   ov.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.slx')) return; slideDown=Date.now(); slidePause() });
@@ -2589,6 +2640,15 @@ document.addEventListener('input',ev=>{ if(ev.target.matches('[data-line]')&&S.c
     if(held<240){ slidePaused=false; slideGo(ev.clientX<innerWidth/3?-1:1) } else slideResume() });
   ov.addEventListener('pointercancel',()=>{ slideDown=0; slideResume() });
   ov.addEventListener('contextmenu',ev=>ev.preventDefault());
+})();
+/* 沖洗：跟播放一樣的手勢。按鈕（底片格、✕、存下來…）照常；在空白處拖動是捲動，不算點 */
+(()=>{ const ov=$('#ovRoll'), skip=t=>!rollCur||(t.closest('button,a')&&!t.closest('.rfr'));   // 洗的時候點底片格也算換張
+  ov.addEventListener('pointerdown',ev=>{ if(skip(ev.target)) return; rollDown={t:Date.now(),x:ev.clientX,y:ev.clientY}; rollPause() });
+  ov.addEventListener('pointermove',ev=>{ if(rollDown&&Math.hypot(ev.clientX-rollDown.x,ev.clientY-rollDown.y)>12){ rollDown=null; rollResume() } });
+  ov.addEventListener('pointerup',ev=>{ if(!rollDown) return; const held=Date.now()-rollDown.t; rollDown=null;
+    if(held<240){ rollPaused=false; rollGo(ev.clientX<innerWidth/3?-1:1) } else rollResume() });
+  ov.addEventListener('pointercancel',()=>{ if(rollDown){ rollDown=null; rollResume() } });
+  ov.addEventListener('contextmenu',ev=>{ if(rollCur) ev.preventDefault() });
 })();
 document.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'){ closeSide(); closeSlide(); closeEntry(); closeFull(); closeSave(); if(S.cap) closeCap(); return }
@@ -2660,7 +2720,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v62';
+const APP_VER='v63';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
