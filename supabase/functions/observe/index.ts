@@ -101,6 +101,7 @@ Deno.serve(async (req) => {
   // 失敗（餘額不足、服務出錯、輸出壞掉）不算進每日次數
   const refund = () => Promise.all([admin.rpc("observe_refund", { p_user: u.user.id }), admin.rpc("observe_global_refund")]);
   let r: Response, out: any;
+  const t0 = Date.now();
   try {
     r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -116,6 +117,7 @@ Deno.serve(async (req) => {
   }
   const t = (out.content || []).map((c: any) => c.type === "text" ? c.text : "").join("").replace(/```json|```/g, "").trim();
   let p: any; try { p = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); } catch { await refund(); return J({ error: "bad_model_output" }, 502); }
+  const latency = Date.now() - t0;   // 呼叫 Anthropic 到拿到回應的毫秒數
   const res = { speak: !!(p.speak && p.text), mode: p.mode === "ask" ? "ask" : "say", text: String(p.text || "").slice(0, 400), why: String(p.why || "").slice(0, 400) };
 
   // 7) 觀察紀錄（含沉默）：只有同意研究的人才寫
@@ -124,6 +126,7 @@ Deno.serve(async (req) => {
     const { data: row, error: oe } = await admin.from("observations").insert({
       user_id: u.user.id, spoke: res.speak, mode: res.speak ? res.mode : null, text: res.speak ? res.text : "",
       why: res.why, n_entries: entries.length, span_days: span, model: MODEL,
+      latency_ms: latency, n_photos: pairs.length,
     }).select("id").single();
     if (oe) console.error("obs insert", oe.message); else obs_id = row.id;
   }

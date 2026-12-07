@@ -379,3 +379,36 @@ Dashboard 要開：
 - 新函式：`useCapFile(f,fromLib,shotAt,src)`（照片放進填寫畫面）、`canPlace(k)`。還沒選放哪天就按「留下」會提示「先選這張要放哪一天」。
 - 補照片的按鈕文字從「從相簿選這天拍的照片」改回「從相簿選」。
 - `APP_VER` 與 `sw.js` 快取改為 v60。
+
+## v61：數據檢查點（使用行為事件）
+
+資料全部在 Supabase，不另外接 Firebase／PostHog。資料庫設定在 `supabase/events.sql`（已套用）。
+
+**誰的資料會被記**：最新同意有勾「參與研究」，而且同意了研究同意書 v2 多的一項「使用行為」。
+- 新使用者：勾研究就包含使用行為（同意書多了一行說明）。
+- 之前就勾研究的人：今天頁會出現一張卡問一次（可以／不要），選了才記。
+- 不記任何文字或照片，只記事件名稱、時間、幾個數字。
+
+**團隊測試帳號**：側邊選單最下面的版本號（或設定頁的版本號）連點 5 下 → 確認，這個帳號就會被標成測試帳號，所有 `research.*` 檢視表自動排除。組員每支測試手機都點一次。
+
+**六個檢查點從哪裡看**（Supabase → SQL Editor）：
+
+| 檢查點 | 檢視表 | 說明 |
+|---|---|---|
+| 一眼看全部 | `select * from research.summary;` | 每個檢查點的總數 |
+| 1 首次破冰 | `research.cp1_first_moment` | 起點＝回答完開場三題；`sec_to_first` 秒數、`capture_type`（photo／text／both）、開場三題答案。不算從相簿補的 |
+| 開場流失 | `research.ob_funnel` | 每天每一步有幾個人到過（step 0–6 開場各頁、7 按下開始）。沒有任何帳號資料 |
+| 2 單日滿載 | `research.cp2_daily` | 每人每天一列。兩種定義都有：`n_entries`（存了幾則）、`slots_filled`（四格填了幾格，小題目規則同 App）。「一天四張」用哪個由組員決定 |
+| 3 通知態度 | `research.cp3_notif` | `status` granted／denied／dismissed，附 `platform`、`standalone`（iPhone 只有主畫面 App 能開通知，要分開看） |
+| 4 顯影 | `research.observations` | 每次呼叫（含沉默）、使用者回饋，v61 起多 `latency_ms`、`n_photos` |
+| 5 交換一句話 | `research.cp5_quote`、`research.peer` | `sent`（送出，`is_instant_trigger`＝從「現在就要」）、`opened_received`（打開收到的話） |
+| 6 沖洗 | `research.cp6_wash` | `source`（home_card／week_view）、`week_photo_count`、`is_rhythm_achieved`（沒設每週目標時為空） |
+| 回訪 | `research.daily_active` | 每人每天有沒有打開（30 分鐘內回來算同一次） |
+
+範例：隔天回訪率（有送出一句話的人，隔天有沒有打開）
+```sql
+select count(distinct q.pid) as sent, count(distinct a.pid) as came_back
+from research.cp5_quote q
+left join research.daily_active a on a.pid = q.pid and a.day = q.day + 1
+where q.action_type = 'sent';
+```
