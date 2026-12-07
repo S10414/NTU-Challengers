@@ -444,3 +444,9 @@ where q.action_type = 'sent';
    - `reBooth()`：輸入框有焦點時不重算；輸入框失焦 350ms 後、照片／沖洗疊層關掉後，把頁面捲回頂端再量一次。
    - 編輯文字存檔後不在疊層開著時重畫背後頁面（會讓縮回去的動畫找不到那一格），改成 `S.dirtyView`，關掉疊層時 `afterOv()` 再重畫；取消則完全不重畫。
 - `APP_VER` 與 `sw.js` 快取改為 v64。
+
+## v65：iPhone 不再一直問「動作與方向」
+
+- 原因：設定裡開過「傾斜互動」，每次打開 app 的第一次點擊都會 `DeviceOrientationEvent.requestPermission()`；iPhone 加到主畫面的 app 每次啟動都會重問。而 iPhone 上照片效果已經不用 WebGL（v37），傾斜其實沒有作用。
+- 修法：`tiltNeedsAsk()`（需要要權限的裝置＝iPhone/iPad）不啟動傾斜、設定頁也不顯示這個開關。Android 照舊。
+- `APP_VER` 與 `sw.js` 快取改為 v65。

@@ -810,6 +810,7 @@ async function load(){
 }
 
 /* ---------- 今天的時刻 ---------- */
+const tiltNeedsAsk=()=>!!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function');
 async function ensureMoment(){
   const k='moment:'+dkey(new Date());
   let m=await kvGet(k);
@@ -2388,7 +2389,7 @@ function viewSettings(){
       ${swRow('peertoggle','一句話交換',peerOn(),'拍完後問你今天想收到什麼，隔天收到另一個人寫的一句話。')}
       ${peerOn()?'<div class="linkrow" style="margin:0 0 10px"><button class="link" data-act="peeropen">現在就要</button></div>':''}
       ${swRow('calm','簡化動畫',!!st.calm)}
-      ${fx.tiltSupported?swRow('tilt','傾斜互動',!!st.tilt):''}</section>`;
+      ${fx.tiltSupported&&!tiltNeedsAsk()?swRow('tilt','傾斜互動',!!st.tilt):''}</section>`;
   if(pg==='setup') return head+`<p class="snote">讓 Revela 在這支手機上好好用的幾個設定。打勾的是已經設好的。</p>${setupHTML(true)}`;
   if(pg==='study') return head+`<section class="sgrp" id="studyGrp">${studyHTML()}</section>`;
   return head+`
@@ -2729,7 +2730,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v64';
+const APP_VER='v65';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
@@ -2739,10 +2740,8 @@ if('serviceWorker' in navigator){
 }
 load().then(async()=>{ await camPermRead(); SB.last=await kvGet('syncLast')||0; sbInit();
   if(S.settings&&S.settings.calm) fx.calm(true);
-  if(S.settings&&S.settings.tilt){   // iPhone 要在使用者的點擊裡才能要到傾斜感應（允許過就不會再跳視窗）
-    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function') document.addEventListener('touchend',()=>fx.tilt(true),{once:true});
-    else fx.tilt(true);
-  }
+  /* 傾斜互動：iPhone 加到主畫面後每次打開都會重問「動作與方向」，而且 iPhone 上已經不用 WebGL，傾斜沒有效果 → iPhone 不開、不問 */
+  if(S.settings&&S.settings.tilt&&!tiltNeedsAsk()) fx.tilt(true);
   render({enter:true}); tickMoment(); trackOpen() });
 </script>
 </body>
