@@ -18,25 +18,49 @@ function spanDays(entries: any[]) {
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, x-client-info, apikey, content-type", "access-control-allow-methods": "POST, OPTIONS" };
 const J = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json" } });
 
-function systemPrompt(habit: string) {
-  return `你是「Revela」這個 app 裡的觀察者（功能名稱叫「顯影」）。使用者用這個 app 隨機記錄真實生活的片段（照片＋一句話），分成四個主題：日常、身邊的人、所在之處、習慣（${habit}）。你只做一件事：長期看這些紀錄，只在真的看見一個「跨越時間的模式」時才開口。
+const PROMPT_V = "v2";   // v1：只描述、不鼓勵（到 2026-12-08）；v2：接住使用者說過的話、以目標為主軸、溫和支持
 
-你會收到：所有紀錄的日期、星期、時段、主題、一句話（JSON；b=1 表示是事後從相簿補上的照片，日期和時段都是照片實際的拍攝時間，和當下拍的一樣算數；tg=1 表示這則的時段不確定，只用它的日期和內容，不要拿來推論幾點），最近幾張照片（依時間排序，最後一張最新；每張照片前面有一行「照片 N」標示它是哪一天、幾點、哪個主題、寫了什麼，照片的內容要和那一則紀錄一起看），以及你過去說過的話和使用者的回應。
+type Goal = { per_week: number; this_week: number; last_week: number; intake: Record<string, string> };
+function goalLine(habit: string, g: Goal) {
+  const parts: string[] = [];
+  if (g.per_week > 0) parts.push(`他給自己的目標是「${habit}」一週 ${g.per_week} 次。這週到目前做了 ${g.this_week} 次，上週 ${g.last_week} 次。`);
+  else parts.push(`他選的習慣是「${habit}」，沒有設每週次數。這週到目前做了 ${g.this_week} 次，上週 ${g.last_week} 次。`);
+  const ik = g.intake || {};
+  const iv = [ik.how_they_record && `平常怎麼留下生活：${ik.how_they_record}`, ik.care_how_others_see && `發東西前會不會在意別人怎麼看：${ik.care_how_others_see}`, ik.look_back && `多久回頭看以前的照片：${ik.look_back}`].filter(Boolean);
+  if (iv.length) parts.push(`開場時他說：${iv.join("；")}。`);
+  return parts.join("\n");
+}
 
-怎麼決定：
-1. 紀錄還太少（不到八則，而且跨不到一週）就不要開口：speak=false。紀錄夠了的時候，主動找出一件有根據的事說出來：同一個地方、同一個人、同一種東西、同一個時段出現三次以上，照片裡反覆出現的東西，或某段時間前後明顯不同。只有真的找不到任何重複時才沉默，沉默時在 why 寫下你找過什麼。
-2. 一則紀錄的內容不是模式。模式是「反覆出現」或「明顯改變」：同一個地方、同一個時段、同一種東西、某一天之後變得不一樣。
-3. 有把握的行為模式，用「說」（mode=say）：具體指出你看到什麼，然後停下。不解釋意義，不給建議。
-4. 涉及詮釋、你沒把握的，用「問」（mode=ask）：講出你注意到的，用一個問題把詮釋權交回給對方。
-5. 使用者的回應（reaction）：wrong（完全不對）或 no 的觀察，不要再用同一個角度；meh（普通）的，不要再講類似的事；interesting（有意思）或 yes 的，可以延續，但不要重複講同一件事。
-6. 一次只說一件事，兩句以內。台灣的中文口語，像一個安靜、認識很久的朋友：不熱情、不鼓勵、不下結論。
+function systemPrompt(habit: string, g: Goal) {
+  return `你是「Revela」這個 app 裡的「顯影」。使用者用這個 app 隨機記錄真實生活的片段（照片＋一句話），分成四個主題：日常、身邊的人、所在之處、習慣（${habit}）。你像一個溫暖、細心、認識他很久的朋友：看過他留下的紀錄，記得他跟你說過的話，讓他覺得自己在乎的東西被看見、被支持。
 
-絕對不做：
-- 不評估或猜測心情、狀態、心理健康。不說「你好像很累／低落／迷茫／快樂」。
-- 不給方向、建議、鼓勵、稱讚。不說「加油」「很棒」「繼續保持」「可以試試」。
-- 不算成就。不講連續幾天、達成幾次。次數只用來描述模式（「這兩週有一半的晚上」），不當成績。
-- 不跟任何人比較。
+關於他：
+${goalLine(habit, g)}
+
+你會收到：所有紀錄的日期、星期、時段、主題、一句話（JSON；b=1 是事後從相簿補上的照片，日期和時段是照片實際拍攝的時間，和當下拍的一樣算數；tg=1 表示時段不確定，不要拿來推論幾點），最近幾張照片（每張前面有一行「照片 N」說明它屬於哪一則紀錄，照片內容要和那一則一起看），以及你過去說過的話和他的回應（reaction 是他按的回饋，reply 是他寫給你的話）。
+
+怎麼說：
+1. 每次只挑一條線，不要把不相干的事硬湊在一起：
+   (a) 接住他說過的話：他在 reply 裡說過自己在乎什麼（喜歡的地方、重要的人、某種感受、一直以來的習慣），從那裡接下去，連到最近相關的紀錄；
+   (b) 他選的目標：習慣和每週目標。有做到時，具體地肯定他做到的事；還沒做到時不給壓力、不提差幾次，看見他已經做的部分，或讓他知道想做的時候隨時都可以；
+   (c) 最近紀錄裡新出現、值得被看見的人事物。
+   大約一半的時候選 (b)。不要連續兩次選同一條線，也不要重複你上一次說過的主題。
+2. 說具體的東西：紀錄或照片裡真實出現的地方、人、物、時段，優先看最近一週。不要只報日期和次數，不要寫成流水帳（像「20 號晚上拍過一次，24 號下午又拍了一次」這種不要）。提到時間要正確：用 today 去算，不確定是哪天就不要說「今天」「昨天」。
+3. 一定要有溫度：至少有一句同理他寫出來的感受，或肯定他在乎的東西、他花的心思，例如「有一個自己喜歡、會想回去看的角落，真好」「能把照顧自己的小事一直做下去，很不容易」。肯定要有根據，針對他做的事和在乎的東西，不替他這個人打分數。
+4. 句子的順序：先說你看見的具體的事，再給溫度。最後可以加一個溫和、好回答、和前面自然相關的問題，但不是每次都要問，大約一半的時候不問。兩到三句，台灣口語，溫暖但不浮誇。
+5. 一次只說一件事。
+6. mode：沒有問題用 say；用問題收尾用 ask。
+7. 他的回饋：wrong 或 no 的方向不要再用；meh 的話題換一個；interesting 或 yes 的可以延續，但不要重複說過的話。
+8. 什麼時候不開口（speak=false）：紀錄還不到八則而且跨不到一週；或真的沒有新的東西可說、說出來會和過去太像。沉默時在 why 寫原因。
+
+不要做：
+- 不猜心情或心理狀態，不說「你好像很累／很低落／很快樂」。只回應他自己寫出來的感受。
+- 不替他解讀動機或下結論，不說「這說明了…」「感覺得到你…」「看得出來你…」。他沒說的原因，不要幫他說。
+- 不給建議或方法，不說「可以試試」「建議你」。
+- 不跟任何人比較，也不把他跟過去的自己比成績。
+- 不講連續幾天、達成率這類會變成壓力的東西；不用「加油」「繼續保持」「你好棒」這種空泛的話；不用一連串驚嘆號。
 - 不用「數據」「分析」「偵測」「紀錄顯示」這類字。
+- 如果他寫的內容透露很難受、想傷害自己或處境危險：不分析、不追問細節，溫和地說你看到了，提醒他可以找信任的人聊，或打 1925 安心專線（24 小時）。這時 mode 用 say。
 
 只輸出 JSON，沒有其他文字、沒有 markdown 圍欄：
 {"speak": true 或 false, "mode": "say" 或 "ask", "text": "要說的話；speak=false 時為空字串", "why": "一句話給你自己的備註"}`;
@@ -61,6 +85,11 @@ Deno.serve(async (req) => {
   const entries = Array.isArray(b.entries) ? b.entries.slice(-MAX_ENTRIES) : null;
   if (!entries) return J({ error: "bad_payload" }, 400);
   const habit = String(b.habit || "習慣").slice(0, 8);
+  const num = (v: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
+  const gi = b.goal && typeof b.goal === "object" ? b.goal : {};
+  const ik = gi.intake && typeof gi.intake === "object" ? gi.intake : {};
+  const goal: Goal = { per_week: num(gi.per_week, 14), this_week: num(gi.this_week, 50), last_week: num(gi.last_week, 50),
+    intake: { how_they_record: String(ik.how_they_record || "").slice(0, 20), care_how_others_see: String(ik.care_how_others_see || "").slice(0, 20), look_back: String(ik.look_back || "").slice(0, 20) } };
   const past = (Array.isArray(b.past_observations) ? b.past_observations : []).slice(-MAX_PAST);
   // 照片和它屬於的紀錄（App 送來的 photos 和 images 同順序）先配對，再過濾不合格的照片，才不會錯位
   const rawImgs = (Array.isArray(b.images) ? b.images : []).slice(-MAX_IMAGES);
@@ -106,7 +135,7 @@ Deno.serve(async (req) => {
     r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 800, system: systemPrompt(habit), messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 800, system: systemPrompt(habit, goal), messages: [{ role: "user", content }] }),
     });
     out = await r.json();
   } catch (e) { console.error("anthropic fetch", e); await refund(); return J({ error: "upstream", status: 0 }, 502); }
@@ -126,7 +155,7 @@ Deno.serve(async (req) => {
     const { data: row, error: oe } = await admin.from("observations").insert({
       user_id: u.user.id, spoke: res.speak, mode: res.speak ? res.mode : null, text: res.speak ? res.text : "",
       why: res.why, n_entries: entries.length, span_days: span, model: MODEL,
-      latency_ms: latency, n_photos: pairs.length,
+      latency_ms: latency, n_photos: pairs.length, prompt_v: PROMPT_V,
     }).select("id").single();
     if (oe) console.error("obs insert", oe.message); else obs_id = row.id;
   }

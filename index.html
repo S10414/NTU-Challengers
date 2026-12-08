@@ -2494,6 +2494,12 @@ function closeSettings(){ const v=S.prevView&&S.prevView!=='settings'?S.prevView
 /* ---------- 顯影：觀察者 ---------- */
 /* 顯影在我們自己的後端（Supabase Edge Function「observe」）執行，金鑰只存在後端 */
 const agentCan=()=>!!(SB.client&&SB.user&&aiOn());   // v26 起不需要邀請碼，同意顯影就能用
+/* 給顯影的目標資訊：每週目標、這週和上週做了幾次、開場三題的答案（轉成文字） */
+function agentGoal(){
+  const ik=(S.settings&&S.settings.intake)||{}, lab=k=>{ const q=OB_Q.find(x=>x.k===k), o=q&&q.o.find(x=>x[0]===ik[k]); return o?o[1]:'' };
+  return {per_week:goalN(),this_week:habitWeek(0).length,last_week:habitWeek(-1).length,
+    intake:{how_they_record:lab('q1'),care_how_others_see:lab('q2'),look_back:lab('q3')}};
+}
 async function runAgent(){
   if(S.busy||!agentReady()||!agentCan()) return;
   S.busy=true; S.err=''; render();
@@ -2508,7 +2514,7 @@ async function runAgent(){
     const past=S.agentLog.map(m=>({when:new Date(m.ts).toISOString().slice(0,10),mode:m.mode,said:m.text,reaction:m.reaction||null,reply:m.reply||''}));
     const res=await fetch(window.SUPABASE_CONFIG.url.replace(/\/$/,'')+'/functions/v1/observe',{method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok,'apikey':window.SUPABASE_CONFIG.anonKey},
-      body:JSON.stringify({today:dkey(new Date()),habit:(S.settings&&S.settings.habit)||'',entries:log,past_observations:past,images:imgs,photos})});
+      body:JSON.stringify({today:dkey(new Date()),habit:(S.settings&&S.settings.habit)||'',goal:agentGoal(),entries:log,past_observations:past,images:imgs,photos})});
     const out=await res.json().catch(()=>({}));
     if(res.status===429){ S.err=out.error==='global_limit'?'今天大家讓顯影看了很多次，明天再看。':'今天看了幾次了，明天再讓它看。'; S.busy=false; render(); return }
     if(res.status===403){ S.err=out.error==='no_consent'?'顯影的同意紀錄還沒傳上去，等一下再試。':'顯影還沒對這個帳號開放。'; S.busy=false; syncStudy(); render(); return }
@@ -2803,7 +2809,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v66';
+const APP_VER='v67';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
