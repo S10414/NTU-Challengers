@@ -59,7 +59,7 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px 16px;min-width:0}
   .card.wide{grid-column:1/-1}
   .tag{font-size:12px;letter-spacing:.08em;color:var(--s1);font-weight:600}
-  .card h2{font-size:18px;margin:4px 0 2px;font-weight:600}
+  .card h2{font-size:18px;margin:4px 0 14px;font-weight:600}
   .card .why{font-size:13px;color:var(--ink-2);margin:0 0 14px;line-height:1.6}
   .row{display:flex;gap:22px;flex-wrap:wrap;margin:2px 0 12px}
   .stat .v{font-family:var(--word);font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -174,7 +174,7 @@ function hbars(items,{max,color}={}){
 }
 const stat=(v,l,unit='')=>`<div class="stat"><div class="v">${v}${unit?`<small>${unit}</small>`:''}</div><div class="l">${l}</div></div>`;
 const empty=t=>`<div class="empty">${t}</div>`;
-const card=(tag,title,why,body,wide)=>`<section class="card${wide?' wide':''}"><div class="tag">${tag}</div><h2>${title}</h2><p class="why">${why}</p>${body}</section>`;
+const card=(tag,title,why,body,wide)=>`<section class="card${wide?' wide':''}">${tag?`<div class="tag">${tag}</div>`:''}<h2>${title}</h2>${body}</section>`;   // why 只留在程式裡當註解，畫面不顯示
 // 把日期補成連續的（沒資料的那天補 0）
 function fillDays(rows,key='day'){
   if(!rows.length) return rows;
@@ -196,21 +196,21 @@ function view(){
   const s=D.summary||{}, c1=D.cp1||{}, c2=D.cp2||{}, c4=D.cp4||{}, c5=D.cp5||{}, c6=D.cp6||{}, rt=D.retention||{};
   const totalEntries=(D.people||[]).reduce((a,p)=>a+(+p.entries||0),0);
   const at=new Date(D.at);
-  const behNote=s.in_study_behavior?'':'<div class="note">使用行為（打開、通知、沖洗、交換一句話）要等參與者同意同意書新增的那一項後才開始記，所以這幾格可能還是空的。</div>';
+  const behNote=s.in_study_behavior?'':'<div class="note">同意「使用行為」後才開始記。</div>';
 
   // KPI
   const kpis=`<div class="kpis">
-    <div class="kpi hero"><div class="l">研究參與者</div><div class="v">${fmt(s.in_study)}<small>人</small></div><div class="s">其中 ${fmt(s.in_study_behavior)} 人同意記錄使用行為</div></div>
-    <div class="kpi"><div class="l">有在用的人</div><div class="v">${fmt(rt.users)}<small>人</small></div><div class="s">至少一天有留下紀錄或打開 App</div></div>
-    <div class="kpi"><div class="l">紀錄總數</div><div class="v">${fmt(totalEntries)}<small>則</small></div><div class="s">${fmt(s.cp2_user_days)} 個「人×天」</div></div>
-    <div class="kpi"><div class="l">隔天還回來</div><div class="v">${pct(rt.d1,rt.d1_base)}</div><div class="s">${fmt(rt.d1)}／${fmt(rt.d1_base)} 人；第 7 天 ${pct(rt.d7,rt.d7_base)}（${fmt(rt.d7)}／${fmt(rt.d7_base)}）</div></div>
+    <div class="kpi hero"><div class="l">研究參與者</div><div class="v">${fmt(s.in_study)}<small>人</small></div><div class="s">使用行為 ${fmt(s.in_study_behavior)} 人</div></div>
+    <div class="kpi"><div class="l">有在用的人</div><div class="v">${fmt(rt.users)}<small>人</small></div></div>
+    <div class="kpi"><div class="l">紀錄總數</div><div class="v">${fmt(totalEntries)}<small>則</small></div><div class="s">${fmt(s.cp2_user_days)} 人×天</div></div>
+    <div class="kpi"><div class="l">隔天還回來</div><div class="v">${pct(rt.d1,rt.d1_base)}</div><div class="s">${fmt(rt.d1)}/${fmt(rt.d1_base)}・第 7 天 ${pct(rt.d7,rt.d7_base)}</div></div>
   </div>`;
 
   // 開場
   const fn=D.funnel||[], f0=(fn.find(x=>x.step===0)||{}).n||0;
-  const cp0=card('開場','開場三題，有沒有人中途離開','每支手機到過每一步就加一，沒有帳號資料。看哪一步掉最多人。',
+  const cp0=card('','開場流失','每支手機到過每一步就加一，沒有帳號資料。看哪一步掉最多人。',
     fn.length?hbars(OB.map((l,i)=>{ const n=(fn.find(x=>x.step===i)||{}).n||0; return {label:l,value:n,sub:i?pct(n,f0):''} }),{max:f0||undefined})
-      +`<div class="note">百分比是相對於第 1 題的人數。</div>`:empty('還沒有新使用者走過開場（v61 之後才開始記）。'));
+      :empty('還沒有資料'));
 
   // 檢查點 1
   const secs=c1.secs||[];
@@ -218,60 +218,57 @@ function view(){
   const ty=c1.types||{};
   const cp1=card('檢查點 1','首次破冰','從答完開場三題，到留下第一則（不算從相簿補的）要多久。',
     `<div class="row">${stat(`${fmt(c1.reached)}<small>／${fmt(c1.users)}</small>`,'已經留下第一則')}${stat(dur(quant(secs,.5)),'中位數')}${stat(`${fmt(ty.photo||0)}・${fmt(ty.both||0)}・${fmt(ty.text||0)}`,'只有照片・照片＋一句・只有文字')}</div>`
-    +(secs.length?hbars(B.map(([l,a,b])=>({label:l,value:secs.filter(x=>x>=a&&x<b).length}))):empty('還沒有人留下第一則。'))
-    +(Object.keys(c1.q1||{}).length?`<div class="note">開場第 1 題「你平常怎麼留下生活」：${Object.entries(c1.q1).map(([k,n])=>`${esc(Q1[k]||k)} ${n}`).join('、')}</div>`:''));
+    +(secs.length?hbars(B.map(([l,a,b])=>({label:l,value:secs.filter(x=>x>=a&&x<b).length}))):empty('還沒有資料'))
+    +(Object.keys(c1.q1||{}).length?`<div class="note">平常怎麼記錄：${Object.entries(c1.q1).map(([k,n])=>`${esc(Q1[k]||k)} ${n}`).join('、')}</div>`:''));
 
   // 檢查點 2
   const dist=DEF==='slots'?(c2.slots||{}):(c2.entries||{}), distN=Object.values(dist).reduce((a,b)=>a+b,0);
   const hit=dist['4']||0;
   const byDay=fillDays(c2.by_day||[]).map(r=>{ const u=r.users||0, k=DEF==='slots'?(r.s4||0):(r.e4||0); return {label:md(r.day),hit:k,rest:Math.max(0,u-k),tip:`<b>${md(r.day)}</b><br>有記錄的人：${fmt(u)}<br>達到四張：${fmt(k)}（${pct(k,u)}）`} });
-  const cp2=card('檢查點 2','單日滿載：一天四張','每個「人×天」填到第幾張。卡在第 2 張的人多，代表門檻太高。',
+  const cp2=card('檢查點 2','一天四張','每個「人×天」填到第幾張。卡在第 2 張的人多，代表門檻太高。',
     `<div class="seg" role="tablist"><button data-def="slots" class="${DEF==='slots'?'on':''}" role="tab" aria-selected="${DEF==='slots'}">四格都填滿</button><button data-def="entries" class="${DEF==='entries'?'on':''}" role="tab" aria-selected="${DEF==='entries'}">存滿 4 則</button></div>
      <div class="row">${stat(pct(hit,distN),'達到四張的「人×天」')}${stat(`${fmt(hit)}<small>／${fmt(distN)}</small>`,'人×天')}</div>`
-    +(distN?hbars(['1','2','3','4'].map(k=>({label:DEF==='slots'?`填了 ${k} 格`:k==='4'?'4 則以上':`${k} 則`,value:dist[k]||0,sub:pct(dist[k]||0,distN)}))):empty('還沒有紀錄。'))
-    +(byDay.length>1?`<div style="margin-top:16px"><div class="legend"><span><i style="background:var(--s1)"></i>達到四張</span><span><i style="background:var(--s1-soft)"></i>有記錄但沒到四張</span></div>${vbars(byDay,[{key:'hit',name:'達到四張',color:'var(--s1)'},{key:'rest',name:'沒到四張',color:'var(--s1-soft)'}],{h:160})}</div>`:'')
-    +`<div class="note">「四格都填滿」照 App 的規則：小題目補進日常／身邊的人／所在之處的空格，習慣那格不借。用哪個定義由組員決定。</div>`);
+    +(distN?hbars(['1','2','3','4'].map(k=>({label:DEF==='slots'?`填了 ${k} 格`:k==='4'?'4 則以上':`${k} 則`,value:dist[k]||0,sub:pct(dist[k]||0,distN)}))):empty('還沒有資料'))
+    +(byDay.length>1?`<div style="margin-top:16px"><div class="legend"><span><i style="background:var(--s1)"></i>達到四張</span><span><i style="background:var(--s1-soft)"></i>有記錄但沒到四張</span></div>${vbars(byDay,[{key:'hit',name:'達到四張',color:'var(--s1)'},{key:'rest',name:'沒到四張',color:'var(--s1-soft)'}],{h:160})}</div>`:''));
 
   // 檢查點 3
   const n3=D.cp3||[], grp=k=>n3.filter(x=>x.status===k).reduce((a,x)=>a+x.n,0), n3t=n3.reduce((a,x)=>a+x.n,0);
   const plat=x=>x.platform==='ios'?(x.standalone?'iPhone 主畫面':'iPhone 瀏覽器'):x.platform==='android'?(x.standalone?'Android 主畫面':'Android 瀏覽器'):'其他';
   const plats=[...new Set(n3.map(plat))];
-  const cp3=card('檢查點 3','通知態度','按下「時刻到了要通知你嗎？→ 好」之後的選擇。拒絕的人多，代表太早問了。',
+  const cp3=card('檢查點 3','通知','按下「時刻到了要通知你嗎？→ 好」之後的選擇。拒絕的人多，代表太早問了。',
     n3t?`<div class="row">${['granted','denied','dismissed'].map(k=>stat(pct(grp(k),n3t),NOTIF[k]+`（${grp(k)}）`)).join('')}</div>
-      <div class="tscroll"><table class="t"><thead><tr><th>裝置</th><th>允許</th><th>拒絕</th><th>沒選</th></tr></thead><tbody>${plats.map(p=>`<tr><td>${p}</td>${['granted','denied','dismissed'].map(k=>`<td>${fmt(n3.filter(x=>plat(x)===p&&x.status===k).reduce((a,x)=>a+x.n,0))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <div class="note">iPhone 只有加到主畫面才能開通知，瀏覽器裡的「拒絕」多半不是不想收。</div>`:empty('還沒有人回答過通知。')+behNote);
+      <div class="tscroll"><table class="t"><thead><tr><th>裝置</th><th>允許</th><th>拒絕</th><th>沒選</th></tr></thead><tbody>${plats.map(p=>`<tr><td>${p}</td>${['granted','denied','dismissed'].map(k=>`<td>${fmt(n3.filter(x=>plat(x)===p&&x.status===k).reduce((a,x)=>a+x.n,0))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('還沒有資料')+behNote);
 
   // 檢查點 4
   const lat=(c4.latency||[]).map(Number), rx=c4.reactions||{}, rxN=Object.values(rx).reduce((a,b)=>a+b,0);
   const d4=fillDays(c4.by_day||[]).map(r=>({label:md(r.day),spoke:r.spoke||0,silent:r.silent||0}));
-  const cp4=card('檢查點 4','顯影：有沒有說中','按「看一次」的次數、它開口還是沉默，以及使用者的回饋。',
+  const cp4=card('檢查點 4','顯影','按「看一次」的次數、它開口還是沉默，以及使用者的回饋。',
     c4.calls?`<div class="row">${stat(fmt(c4.calls),'次')}${stat(pct(c4.spoke,c4.calls),'有開口')}${stat(lat.length?(quant(lat,.5)/1000).toFixed(1):'—','等待中位數','秒')}${stat(lat.length?(quant(lat,.9)/1000).toFixed(1):'—','最慢的 10%','秒')}</div>
       ${d4.length>1?`<div class="legend"><span><i style="background:var(--s1)"></i>開口</span><span><i style="background:var(--s2)"></i>沉默</span></div>${vbars(d4,[{key:'spoke',name:'開口',color:'var(--s1)'},{key:'silent',name:'沉默',color:'var(--s2)'}],{h:150})}`:''}
-      ${rxN?`<div style="margin-top:12px">${hbars(Object.entries(rx).map(([k,n])=>({label:OBS_RX[k]||k,value:n,sub:pct(n,rxN)})))}</div>`:'<div class="note">還沒有人按回饋。</div>'}
-      <div class="note">開口時「說」${fmt(c4.say)} 次、「問」${fmt(c4.ask)} 次；有 ${fmt(c4.replies)} 則補充回應。等待時間從 v61 開始記。</div>`:empty('還沒有人讓顯影看過。'));
+      ${rxN?`<div style="margin-top:12px">${hbars(Object.entries(rx).map(([k,n])=>({label:OBS_RX[k]||k,value:n,sub:pct(n,rxN)})))}</div>`:''}
+      <div class="note">說 ${fmt(c4.say)}・問 ${fmt(c4.ask)}・回覆 ${fmt(c4.replies)}</div>`:empty('還沒有資料'));
 
   // 檢查點 5
   const prx=c5.reactions||{}, prxN=Object.values(prx).reduce((a,b)=>a+b,0);
   const cp5=card('檢查點 5','交換一句話','有沒有讓人隔天主動回來。',
     `<div class="row">${stat(fmt(c5.requests),'請求一句話')}${stat(fmt(c5.sent),'送出','次')}${stat(fmt(c5.opened),'打開收到的話','次')}${stat(pct(c5.senders_back,c5.senders),'送出後隔天回來')}</div>`
-    +(prxN?hbars(Object.entries(prx).map(([k,n])=>({label:PEER_RX[k]||k,value:n,sub:pct(n,prxN)}))):'')
-    +`<div class="note">「請求」與收到後的反應來自後端，從一開始就有；送出、打開與回訪要同意使用行為後才記。${c5.sent?`從「現在就要」送出的有 ${fmt(c5.sent_instant)} 次。`:''}</div>`);
+    +(prxN?hbars(Object.entries(prx).map(([k,n])=>({label:PEER_RX[k]||k,value:n,sub:pct(n,prxN)}))):''));
 
   // 檢查點 6
-  const cp6=card('檢查點 6','週期閉環：沖洗上週的底片','有多少人願意回來看完整一週，以及「沒達到每週目標也照樣沖洗」的比例。',
+  const cp6=card('檢查點 6','沖洗','有多少人願意回來看完整一週，以及「沒達到每週目標也照樣沖洗」的比例。',
     c6.washes?`<div class="row">${stat(fmt(c6.washes),'次沖洗')}${stat(fmt(c6.users),'人')}${stat(c6.avg_photos??'—','平均每週','張')}${stat(pct(c6.from_home,c6.washes),'從首頁卡片進來')}</div>
-      ${hbars([{label:'有達到每週目標',value:c6.achieved},{label:'沒達到也沖洗',value:c6.not_achieved},{label:'沒設目標',value:c6.no_goal}])}`:empty('還沒有人沖洗過。')+behNote);
+      ${hbars([{label:'有達到每週目標',value:c6.achieved},{label:'沒達到也沖洗',value:c6.not_achieved},{label:'沒設目標',value:c6.no_goal}])}`:empty('還沒有資料')+behNote);
 
   // 每天有在用的人
   const act=fillDays(D.active||[]).map(r=>({label:md(r.day),n:r.n||0,tip:`<b>${md(r.day)}</b><br>有活動的人：${fmt(r.n||0)}`}));
-  const cpA=card('回訪','每天有在用的人','當天有留下紀錄（不算補的）或打開 App 的人數。',
-    act.length?vbars(act,[{key:'n',name:'人數',color:'var(--s1)'}],{h:170}):empty('還沒有資料。'),true);
+  const cpA=card('','每日使用','當天有留下紀錄（不算補的）或打開 App 的人數。',
+    act.length?vbars(act,[{key:'n',name:'人數',color:'var(--s1)'}],{h:170}):empty('還沒有資料'),true);
 
   // 每個人
   const ppl=(D.people||[]).slice().sort((a,b)=>String(b.last).localeCompare(String(a.last)));
-  const cpP=card('參與者','每個人的狀況','帳號只顯示代號，看不到 email、照片或文字。',
+  const cpP=card('','參與者','帳號只顯示代號，看不到 email、照片或文字。',
     ppl.length?`<div class="tscroll"><table class="t"><thead><tr><th>代號</th><th>第一天</th><th>最近一天</th><th>有活動的天數</th><th>紀錄</th><th>平均格數</th><th>顯影</th><th>打開</th></tr></thead><tbody>
-      ${ppl.map(p=>`<tr><td><code>${esc(p.pid)}</code></td><td>${md(p.first)}</td><td>${md(p.last)}</td><td>${fmt(p.days)}</td><td>${fmt(p.entries)}</td><td>${p.avg_slots??'—'}</td><td>${fmt(p.observe)}</td><td>${fmt(p.opens)}</td></tr>`).join('')}</tbody></table></div>`:empty('還沒有資料。'),true);
+      ${ppl.map(p=>`<tr><td><code>${esc(p.pid)}</code></td><td>${md(p.first)}</td><td>${md(p.last)}</td><td>${fmt(p.days)}</td><td>${fmt(p.entries)}</td><td>${p.avg_slots??'—'}</td><td>${fmt(p.observe)}</td><td>${fmt(p.opens)}</td></tr>`).join('')}</tbody></table></div>`:empty('還沒有資料'),true);
 
   $('#app').innerHTML=`<header class="top"><div class="in"><h1>Revela<small>數據</small></h1>
       <span class="meta">更新於 ${at.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}・已排除團隊測試帳號</span>
