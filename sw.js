@@ -1,4 +1,4 @@
-const CACHE = 'xianying-v67';
+const CACHE = 'xianying-v68';
 const ASSETS = [
   './', './index.html', './fx.js', './manifest.webmanifest',
   './vendor/gsap.min.js', './vendor/lenis.min.js', './vendor/lenis.css', './vendor/fraunces-600.woff2', './vendor/supabase.min.js', './supabase-config.js',
@@ -69,11 +69,12 @@ self.addEventListener('message', e => {
 
 // 伺服器推播（Edge Function push）：不帶內容，顯示固定文字
 self.addEventListener('push', e => {
-  let p = { title: '現在。', body: '有兩分鐘。拍下你現在看到的。' };
+  // 沒有內容＝今天的時刻；有內容（例如「有人回你一句話了」）就照內容顯示
+  let p = { title: '現在。', body: '有兩分鐘。拍下你現在看到的。', tag: '', url: './' };
   try { if (e.data) p = Object.assign(p, e.data.json()); } catch (_) {}
   e.waitUntil(self.registration.showNotification(p.title, {
     body: p.body, icon: './icon-192.png', badge: './icon-192.png',
-    tag: 'moment-' + taipeiDay(), renotify: false, data: { url: './' }
+    tag: p.tag ? p.tag + '-' + taipeiDay() : 'moment-' + taipeiDay(), renotify: !!p.tag, data: { url: p.url || './' }
   }));
 });
 
@@ -81,6 +82,6 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) if ('focus' in c) return c.focus();
-    if (clients.openWindow) return clients.openWindow('./');
+    if (clients.openWindow) return clients.openWindow((e.notification.data && e.notification.data.url) || './');
   }));
 });

@@ -1121,7 +1121,7 @@ async function habitLog(){
 /* ---------- 一句話交換 ----------
    匿名、單向、非即時。拍完（每天第一次）問「今天想收到什麼」；只有寫給別人的那句話會送出。
    後端 Edge Function「notes」：submit / inbox / widen / react。 */
-const PEER_CTX=['課業','工作','人際關係','家人','身體與運動','生活瑣事','說不上來'];
+const PEER_CTX=['課業／工作','人際／家人','身體／生活','說不上來'];   // v68 起 7 類併成 4 類（後端也會把舊分類對應過來）
 const peerOn=()=>!(S.settings&&S.settings.peer===false);
 function peerMaybe(){
   const today=dkey(new Date());
@@ -1197,8 +1197,8 @@ function peerCards(){
       <div class="fb">${['felt','notfit','report'].map(k=>`<button class="btn" data-act="preact" data-id="${x.id}" data-v="${k}">${PRX[k]}</button>`).join('')}</div></div>`;
   }).join('');
   const rq=p.request;
-  if(rq&&rq.status==='nomatch'&&!S.peerWait) out+=`<div class="paper peer"><p class="phead">還沒有同樣處境的留言。要收一句來自不同處境的話嗎？</p>
-    <div class="fb"><button class="btn" data-act="pwiden" data-id="${rq.id}">好</button><button class="btn" data-act="pwait">再等等</button></div></div>`;
+  // v68 起配不到同處境會自動送別的處境的；還是 nomatch 代表現在一句留言都沒有，有了會推播通知
+  if(rq&&rq.status==='nomatch') out+=`<div class="paper peer"><p class="phead">還在等一句話，送到時會通知你。</p></div>`;
   return out;
 }
 function peerTile(){
@@ -2809,7 +2809,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v67';
+const APP_VER='v68';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;

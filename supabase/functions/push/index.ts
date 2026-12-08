@@ -2,7 +2,8 @@
 // - tick：pg_cron 每 5 分鐘呼叫（帶 x-cron-key）。今天的時刻到了、而且今天還沒拍「現在」的人，推一次。
 // - init：產生推播金鑰（VAPID）。私鑰只放在 Vault，公鑰放 push_config 給 App 訂閱用。
 // - test：使用者在 App 裡按「測試推播」，推一則給自己的手機。
-// 推播不帶內容（沒有 payload），手機上的 Service Worker 收到後顯示固定文字，所以不用加密內容。
+// - notify：其他後端要通知某些人時呼叫（帶 x-cron-key），推播帶文字內容（加密）。
+// 時刻的推播不帶內容（SW 顯示固定的「現在。」）；notify 的推播帶加密內容。
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -45,6 +46,29 @@ async function keys(admin: any, create: boolean) {
   return { priv: kp.privateKey, pub, created: true };
 }
 
+// 有內容的推播（RFC 8291 aes128gcm）：用手機給的 p256dh、auth 加密，只有那支手機解得開。已用 http_ece 對照驗證過。
+const u8b64u = (s: string) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); const r = atob(s + "===".slice((s.length + 3) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+const cat = (...a: Uint8Array[]) => { const n = a.reduce((x, y) => x + y.length, 0), o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, len: number) {
+  const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, k, len * 8));
+}
+async function encryptPayload(p256dh: string, auth: string, payload: string) {
+  const ua = u8b64u(p256dh), secret = u8b64u(auth);
+  const as = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", (as as CryptoKeyPair).publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, (as as CryptoKeyPair).privateKey, 256));
+  const ikm = await hkdf(secret, shared, cat(enc.encode("WebPush: info\0"), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, cat(enc.encode(payload), new Uint8Array([2]))));
+  const rs = new Uint8Array([0, 0, 16, 0]);   // 4096
+  return cat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
+}
+
 const jwtCache = new Map<string, { t: string; exp: number }>();
 async function vapidJwt(aud: string, priv: CryptoKey) {
   const now = Math.floor(Date.now() / 1000), hit = jwtCache.get(aud);
@@ -56,10 +80,13 @@ async function vapidJwt(aud: string, priv: CryptoKey) {
   jwtCache.set(aud, { t, exp });
   return t;
 }
-async function sendPush(endpoint: string, k: { priv: CryptoKey; pub: string }) {
+async function sendPush(endpoint: string, k: { priv: CryptoKey; pub: string }, msg?: { p256dh: string; auth: string; payload: string }) {
   try {
     const t = await vapidJwt(new URL(endpoint).origin, k.priv);
-    const r = await fetch(endpoint, { method: "POST", headers: { TTL: "1800", Urgency: "high", Authorization: `vapid t=${t}, k=${k.pub}` } });
+    const headers: Record<string, string> = { TTL: "1800", Urgency: "high", Authorization: `vapid t=${t}, k=${k.pub}` };
+    let data: Uint8Array | undefined;
+    if (msg) { data = await encryptPayload(msg.p256dh, msg.auth, msg.payload); headers["Content-Encoding"] = "aes128gcm"; headers["Content-Type"] = "application/octet-stream"; }
+    const r = await fetch(endpoint, { method: "POST", headers, body: data });
     const body = r.ok ? "" : (await r.text()).slice(0, 200);
     return { status: r.status, body };
   } catch (e) { return { status: 0, body: String(e).slice(0, 200) }; }
@@ -78,12 +105,13 @@ Deno.serve(async (req) => {
     const { data: u, error: ue } = await admin.auth.getUser(token);
     if (ue || !u?.user) return J({ error: "auth" }, 401);
     const k = await keys(admin, false); if (!k) return J({ error: "not_ready" }, 503);
-    const { data: subs } = await admin.from("push_subs").select("endpoint,last_test_at").eq("user_id", u.user.id);
+    const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth,last_test_at").eq("user_id", u.user.id);
     if (!subs?.length) return J({ error: "no_sub" }, 404);
     if (subs.some((s: any) => s.last_test_at && Date.now() - Date.parse(s.last_test_at) < 60e3)) return J({ error: "too_soon" }, 429);
     const out = [];
     for (const s of subs) {
-      const r = await sendPush(s.endpoint, k); out.push(r.status);
+      // 測試通知帶文字內容，順便確認加密的推播在這支手機上解得開
+      const r = await sendPush(s.endpoint, k, { p256dh: s.p256dh, auth: s.auth, payload: JSON.stringify({ title: "測試通知", body: "看到這則，就代表通知是通的。", tag: "test", url: "./" }) }); out.push(r.status);
       if (r.status === 404 || r.status === 410) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
       else await admin.from("push_subs").update({ last_test_at: new Date().toISOString() }).eq("endpoint", s.endpoint);
       if (r.status >= 300 || r.status === 0) console.error("test push", r.status, r.body);
@@ -97,6 +125,22 @@ Deno.serve(async (req) => {
   if (!ck || !real || !(await same(ck, real))) { await new Promise((r) => setTimeout(r, 500)); return J({ error: "auth" }, 401); }
 
   if (b.action === "init") { const k = await keys(admin, true); return J({ ok: true, created: k!.created, pub: k!.pub }); }
+  // 其他後端（例如 notes 配到一句話）要通知某些人：{ user_ids, title, body, tag, url }
+  if (b.action === "notify") {
+    const ids = (Array.isArray(b.user_ids) ? b.user_ids : []).map(String).slice(0, 200);
+    if (!ids.length) return J({ ok: true, sent: 0 });
+    const k = await keys(admin, true);
+    const payload = JSON.stringify({ title: String(b.title || "Revela").slice(0, 40), body: String(b.body || "").slice(0, 120), tag: String(b.tag || "revela").slice(0, 40), url: String(b.url || "./").slice(0, 80) });
+    const { data: subs } = await admin.from("push_subs").select("endpoint,p256dh,auth").in("user_id", ids);
+    let sent = 0, gone = 0, failed = 0;
+    for (const s of subs || []) {
+      const r = await sendPush(s.endpoint, k!, { p256dh: s.p256dh, auth: s.auth, payload });
+      if (r.status >= 200 && r.status < 300) sent++;
+      else if (r.status === 404 || r.status === 410) { gone++; await admin.from("push_subs").delete().eq("endpoint", s.endpoint); }
+      else { failed++; console.error("notify", r.status, r.body); }
+    }
+    return J({ ok: true, sent, gone, failed });
+  }
   if (b.action !== "tick") return J({ error: "unknown_action" }, 400);
 
   if (nowMin < 540 || nowMin > 1315 + WINDOW_MIN) return J({ ok: true, skipped: "night" });

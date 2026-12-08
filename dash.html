@@ -87,6 +87,12 @@
   .hb .val{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
   .hb .val small{color:var(--ink-3);margin-left:6px}
 
+  .seedf{display:grid;gap:8px;margin-top:14px}
+  .seedf .r{display:flex;gap:8px;flex-wrap:wrap}
+  .seedf select,.seedf textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .seedf textarea{min-height:64px;resize:vertical;width:100%}
+  .seedf button{justify-self:start;font:inherit;font-size:14px;border:0;border-radius:999px;padding:8px 16px;background:var(--s1);color:#FCF7EF;cursor:pointer}
+  .seedf .msg{font-size:12px;color:var(--ink-3)}
   table.t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
   table.t th{font-weight:500;color:var(--ink-3);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
   table.t td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
@@ -254,6 +260,15 @@ function view(){
     `<div class="row">${stat(fmt(c5.requests),'請求一句話')}${stat(fmt(c5.sent),'送出','次')}${stat(fmt(c5.opened),'打開收到的話','次')}${stat(pct(c5.senders_back,c5.senders),'送出後隔天回來')}</div>`
     +(prxN?hbars(Object.entries(prx).map(([k,n])=>({label:PEER_RX[k]||k,value:n,sub:pct(n,prxN)}))):''));
 
+  // 留言池：還能送出的留言（含團隊放的種子），可以直接放新的進去
+  const PC=['課業／工作','人際／家人','身體／生活','說不上來'], pool=D.pool||[];
+  const cpPool=card('','留言池',``,
+    hbars(PC.map(c=>{ const x=pool.find(y=>y.ctx===c)||{n:0,seed:0}; return {label:c,value:x.n,sub:x.seed?`種子 ${x.seed}`:''} }))
+    +`<form class="seedf" id="seedf"><div class="r"><select id="sctx" aria-label="處境">${PC.map(c=>`<option>${c}</option>`).join('')}</select>
+      <select id="stone" aria-label="語氣"><option value="encourage">打氣</option><option value="understand">理解</option></select></div>
+      <textarea id="stext" maxlength="120" placeholder="留一句給有這種處境的人" aria-label="留言"></textarea>
+      <button type="submit">放進去</button><span class="msg" id="smsg" role="status"></span></form>`);
+
   // 檢查點 6
   const cp6=card('檢查點 6','沖洗','有多少人願意回來看完整一週，以及「沒達到每週目標也照樣沖洗」的比例。',
     c6.washes?`<div class="row">${stat(fmt(c6.washes),'次沖洗')}${stat(fmt(c6.users),'人')}${stat(c6.avg_photos??'—','平均每週','張')}${stat(pct(c6.from_home,c6.washes),'從首頁卡片進來')}</div>
@@ -273,7 +288,7 @@ function view(){
   $('#app').innerHTML=`<header class="top"><div class="in"><h1>Revela<small>數據</small></h1>
       <span class="meta">更新於 ${at.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}・已排除團隊測試帳號</span>
       <button class="tb" data-act="reload">重新整理</button><button class="tb" data-act="logout">登出</button></div></header>
-    <main class="wrap">${kpis}<div class="grid">${cpA}${cp0}${cp1}${cp2}${cp3}${cp4}${cp5}${cp6}${cpP}</div></main>`;
+    <main class="wrap">${kpis}<div class="grid">${cpA}${cp0}${cp1}${cp2}${cp3}${cp4}${cp5}${cpPool}${cp6}${cpP}</div></main>`;
   drawCharts();
 }
 
@@ -297,6 +312,19 @@ async function load(){
     D=j; view();
   }catch(err){ console.error(err); if(D) view(); else gate('連不上，等一下再試。') }
 }
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='seedf') return; e.preventDefault();
+  const t=$('#stext').value.trim(), m=$('#smsg'); if(t.length<2){ m.textContent='至少兩個字'; return }
+  m.textContent='放進去中…';
+  try{
+    const r=await fetch(API(),{method:'POST',headers:{'x-dash-key':LS.get('rv-dash-key')||'','apikey':(window.SUPABASE_CONFIG||{}).anonKey||'','content-type':'application/json'},
+      body:JSON.stringify({action:'seed',ctx:$('#sctx').value,tone:$('#stone').value,text:t})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||r.status);
+    const keep={ctx:$('#sctx').value,tone:$('#stone').value}; D=j; view();
+    $('#sctx').value=keep.ctx; $('#stone').value=keep.tone; $('#smsg').textContent='放好了';
+  }catch(err){ console.error(err); m.textContent='沒有成功，再試一次' }
+});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act],[data-def]'); if(!a) return;
   if(a.dataset.def){ DEF=a.dataset.def; LS.set('rv-dash-def',DEF); view(); return }
