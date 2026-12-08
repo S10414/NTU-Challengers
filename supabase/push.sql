@@ -84,3 +84,12 @@ select cron.schedule('revela-push', '*/5 * * * *', $cron$
     body := '{"action":"tick"}'::jsonb,
     timeout_milliseconds := 25000)
 $cron$);
+
+-- v69：診斷用。手機上的 Service Worker 收到推播時回報有沒有內容、能不能讀（不含帳號資料）
+create table if not exists public.push_acks (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  has_data boolean, data_len int, json_ok boolean, tag text, sw text, ua text
+);
+alter table public.push_acks enable row level security;
+revoke all on public.push_acks from anon, authenticated;

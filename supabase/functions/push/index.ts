@@ -3,6 +3,7 @@
 // - init：產生推播金鑰（VAPID）。私鑰只放在 Vault，公鑰放 push_config 給 App 訂閱用。
 // - test：使用者在 App 裡按「測試推播」，推一則給自己的手機。
 // - notify：其他後端要通知某些人時呼叫（帶 x-cron-key），推播帶文字內容（加密）。
+// - ack：手機收到推播時回報有沒有內容（診斷用，寫進 push_acks）。
 // 時刻的推播不帶內容（SW 顯示固定的「現在。」）；notify 的推播帶加密內容。
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -98,6 +99,14 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   let b: any = {}; try { b = await req.json(); } catch { /* 空的 */ }
   const tp = new Date(Date.now() + 8 * 3600e3), today = tp.toISOString().slice(0, 10), nowMin = tp.getUTCHours() * 60 + tp.getUTCMinutes();
+
+  // 診斷：手機上的 Service Worker 收到推播時回報有沒有內容（不含帳號資料）
+  if (b.action === "ack") {
+    const { count } = await admin.from("push_acks").select("id", { count: "exact", head: true }).gte("at", new Date(Date.now() - 864e5).toISOString());
+    if ((count || 0) < 2000) await admin.from("push_acks").insert({ has_data: !!b.has_data, data_len: Math.min(100000, Number(b.data_len) || 0), json_ok: !!b.json_ok,
+      tag: String(b.tag || "").slice(0, 40), sw: String(b.sw || "").slice(0, 30), ua: (req.headers.get("user-agent") || "").slice(0, 200) });
+    return J({ ok: true });
+  }
 
   // 使用者自己測試
   if (b.action === "test") {

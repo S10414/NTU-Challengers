@@ -1,4 +1,4 @@
-const CACHE = 'xianying-v68';
+const CACHE = 'xianying-v69';
 const ASSETS = [
   './', './index.html', './fx.js', './manifest.webmanifest',
   './vendor/gsap.min.js', './vendor/lenis.min.js', './vendor/lenis.css', './vendor/fraunces-600.woff2', './vendor/supabase.min.js', './supabase-config.js',
@@ -67,15 +67,19 @@ self.addEventListener('message', e => {
   }
 });
 
-// 伺服器推播（Edge Function push）：不帶內容，顯示固定文字
+// 伺服器推播（Edge Function push）
+// 沒有內容＝今天的時刻；有內容（例如「有人回你一句話了」）就照內容顯示。收到時順便回報有沒有內容（診斷用，不含帳號資料）
+const ACK_URL = 'https://qjuevgidreeexnrkiowc.supabase.co/functions/v1/push';
 self.addEventListener('push', e => {
-  // 沒有內容＝今天的時刻；有內容（例如「有人回你一句話了」）就照內容顯示
-  let p = { title: '現在。', body: '有兩分鐘。拍下你現在看到的。', tag: '', url: './' };
-  try { if (e.data) p = Object.assign(p, e.data.json()); } catch (_) {}
-  e.waitUntil(self.registration.showNotification(p.title, {
+  let p = { title: '現在。', body: '有兩分鐘。拍下你現在看到的。', tag: '', url: './' }, raw = null, ok = false;
+  try { if (e.data) { raw = e.data.text(); p = Object.assign(p, JSON.parse(raw)); ok = true; } } catch (_) {}
+  const show = self.registration.showNotification(p.title, {
     body: p.body, icon: './icon-192.png', badge: './icon-192.png',
     tag: p.tag ? p.tag + '-' + taipeiDay() : 'moment-' + taipeiDay(), renotify: !!p.tag, data: { url: p.url || './' }
-  }));
+  });
+  const ack = fetch(ACK_URL, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'ack', has_data: !!e.data, data_len: raw ? raw.length : 0, json_ok: ok, tag: p.tag || 'moment', sw: CACHE }) }).catch(() => {});
+  e.waitUntil(Promise.all([show, ack]));
 });
 
 self.addEventListener('notificationclick', e => {
