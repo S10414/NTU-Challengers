@@ -806,20 +806,35 @@ async function load(){
   S.agentMeta=await kvGet('agentMeta')||{};
   S.peer=await kvGet('peer')||null;
   S.evq=await kvGet('evq')||[];
+  S.uid=await kvGet('uid')||null;
+  S.pushSaved=await kvGet('pushSaved')||null;
   await ensureMoment();
 }
 
 /* ---------- 今天的時刻 ---------- */
 const tiltNeedsAsk=()=>!!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function');
+/* 今天的時刻：有帳號時用「使用者 + 日期」算（9:00–21:55、5 分鐘一格），和伺服器推播用的是同一個算法，
+   所以 App 關著，伺服器也知道什麼時候該推。還沒有帳號時才退回舊的隨機做法。 */
+function momentMin(uid,day){
+  let h=0x811c9dc5; const s=uid+'|'+day;
+  for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0 }
+  return 540+5*(h%156);
+}
 async function ensureMoment(){
-  const k='moment:'+dkey(new Date());
+  const day=dkey(new Date()), k='moment:'+day;
   let m=await kvGet(k);
+  const uid=(SB.user&&SB.user.id)||S.uid||null;
+  // 有帳號就用帳號算；之前用隨機抽的，只要那個時間還沒到就換掉（已經到了就不動，免得同一天變兩次）
+  if(uid&&(!m||(m.uid!==uid&&!m.notified&&(m.src!=='uid'?(!m.at||Date.now()<m.at):true)))){
+    const d0=new Date(); d0.setHours(0,0,0,0);
+    m={at:d0.getTime()+momentMin(uid,day)*60e3,notified:!!(m&&m.notified),src:'uid',uid}; await kvSet(k,m);
+  }
   if(!m){
     const now=new Date(), start=new Date(now), end=new Date(now);
     start.setHours(9,0,0,0); end.setHours(22,0,0,0);
     let at=null;
     if(now<end){ const lo=Math.max(now.getTime()+90e3,start.getTime()); at=Math.round(lo+Math.random()*(end.getTime()-lo)); }
-    m={at,notified:false}; await kvSet(k,m);
+    m={at,notified:false,src:'rand'}; await kvSet(k,m);
   }
   S.moment=m;
 }
@@ -2014,6 +2029,58 @@ async function consentSet(patch){
 }
 /* 帳號在的時候：補寫同意紀錄、兌換邀請碼、讀分組 */
 let studyBusy=false;
+/* ---------- 伺服器推播 ----------
+   按「打開通知」後向手機要一個推播地址，存到 Supabase（push_subs）。時間到時由伺服器（Edge Function push）推，App 關著也收得到。 */
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&window.Notification&&Notification.permission==='granted';
+const b64uToU8=s=>{ s=s.replace(/-/g,'+').replace(/_/g,'/'); const r=atob(s+'==='.slice((s.length+3)%4)); return Uint8Array.from(r,c=>c.charCodeAt(0)) };
+async function vapidPub(){
+  let k=await kvGet('vapidPub'); if(k) return k;
+  const {data,error}=await SB.client.from('push_config').select('vapid_public').eq('id',1).maybeSingle();
+  if(error||!data) return null; await kvSet('vapidPub',data.vapid_public); return data.vapid_public;
+}
+let pushBusy=false;
+async function pushSubscribe(force){
+  if(pushBusy||!pushOK()||!SB.client||!navigator.onLine) return false;
+  pushBusy=true;
+  try{
+    if(!SB.user) await sbEnsure(true);
+    if(!SB.user) return false;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){ const pub=await vapidPub(); if(!pub) return false; sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToU8(pub)}) }
+    const j=sub.toJSON(), sig=j.endpoint+'|'+SB.user.id;
+    if(!force&&S.pushSaved&&S.pushSaved.sig===sig&&Date.now()-S.pushSaved.at<3*864e5) return true;   // 三天內存過就不重存
+    const di=devInfo();
+    const {error}=await SB.client.from('push_subs').upsert({endpoint:j.endpoint,user_id:SB.user.id,p256dh:j.keys.p256dh,auth:j.keys.auth,
+      platform:(di.platform+(di.standalone?'-app':'')).slice(0,20),updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+    if(error){ console.error('push save',error); return false }
+    S.pushSaved={sig,at:Date.now()}; await kvSet('pushSaved',S.pushSaved); return true;
+  }catch(err){ console.error('push',err); return false }
+  finally{ pushBusy=false }
+}
+// 登出、切換帳號前：把這支手機的推播地址從帳號拿掉（之後登入別的帳號會重新登記）
+async function pushForget(){
+  try{
+    if(!('serviceWorker' in navigator)||!SB.client||!SB.user) return;
+    const reg=await navigator.serviceWorker.ready, sub=await reg.pushManager.getSubscription();
+    if(sub) await SB.client.from('push_subs').delete().eq('endpoint',sub.endpoint);
+    S.pushSaved=null; await kvSet('pushSaved',null);
+  }catch(err){ console.error('push forget',err) }
+}
+// 打開 App 時把今天那則通知收掉（已經看到了）；測試通知也收掉，免得之後真正的時刻被同一個標籤蓋成靜音
+async function clearMomentNote(){
+  try{ const reg=await navigator.serviceWorker.ready; (await reg.getNotifications({tag:'moment-'+dkey(new Date())})).forEach(n=>n.close()) }catch{}
+}
+async function pushTest(){
+  S.pushMsg='送出中…'; render();
+  try{
+    if(!(await pushSubscribe(true))){ S.pushMsg='這支手機還不能收推播（要先打開通知，iPhone 要從主畫面打開）。'; return render() }
+    const r=await fnCall('push',{action:'test'});
+    if(r.ok&&r.out.ok) setTimeout(clearMomentNote,20000);
+    S.pushMsg=r.ok&&r.out.ok?'送出了，幾秒內會收到。':r.out&&r.out.error==='too_soon'?'剛剛才送過，等一分鐘再試。':'沒有送到，等一下再試。';
+  }catch{ S.pushMsg='沒有送到，等一下再試。' }
+  render();
+}
 /* ---------- 使用行為事件（數據檢查點） ----------
    只在「同意研究＋使用行為」時記；先存在手機，連上網再補傳（events 表只能新增自己的，讀不到）。
    不記任何文字或照片，只記事件名稱、時間和幾個數字。 */
@@ -2170,7 +2237,8 @@ function sbInit(){
   SB.client.auth.onAuthStateChange((ev,session)=>{
     const u=session?session.user:null, changed=(u&&u.id)!==(SB.user&&SB.user.id);
     SB.user=u; refreshBk();
-    if(changed){ if(S.settings&&!S.cap) render(); if(u) setTimeout(async()=>{ syncAll(); await syncStudy() },0) }
+    if(u&&u.id!==S.uid){ S.uid=u.id; kvSet('uid',u.id) }
+    if(changed){ if(u) setTimeout(async()=>{ await ensureMoment(); if(S.settings&&!S.cap) render(); syncAll(); await syncStudy(); pushSubscribe() },0); else if(S.settings&&!S.cap) render() }
   });
   SB.client.auth.getSession().then(()=>sbEnsure());
 }
@@ -2390,7 +2458,8 @@ function viewSettings(){
       ${peerOn()?'<div class="linkrow" style="margin:0 0 10px"><button class="link" data-act="peeropen">現在就要</button></div>':''}
       ${swRow('calm','簡化動畫',!!st.calm)}
       ${fx.tiltSupported&&!tiltNeedsAsk()?swRow('tilt','傾斜互動',!!st.tilt):''}</section>`;
-  if(pg==='setup') return head+`<p class="snote">讓 Revela 在這支手機上好好用的幾個設定。打勾的是已經設好的。</p>${setupHTML(true)}`;
+  if(pg==='setup') return head+`<p class="snote">讓 Revela 在這支手機上好好用的幾個設定。打勾的是已經設好的。</p>${setupHTML(true)}`
+    +(pushOK()?`<p class="snote">通知已經打開：時刻到了，App 關著也會收到。<br><button class="btn" data-act="pushtest">傳一則測試通知</button>${S.pushMsg?`<br>${esc(S.pushMsg)}`:''}</p>`:'');
   if(pg==='study') return head+`<section class="sgrp" id="studyGrp">${studyHTML()}</section>`;
   return head+`
     <section class="sgrp bk" id="bkGrp">${bkHTML()}</section>
@@ -2521,8 +2590,11 @@ document.addEventListener('click',async ev=>{
     case 'ver':{ S.verTap=(Date.now()-(S.verTapAt||0)<1500?(S.verTap||0):0)+1; S.verTapAt=Date.now();
       if(S.verTap>=5){ S.verTap=0; if(confirm('把這個帳號標成團隊測試帳號？分析數據時會排除這個帳號。')){ try{ await sbEnsure(true); const {error}=await SB.client.rpc('mark_team'); alert(error?'沒有成功，等一下再試。':'好了，這個帳號之後不會算進數據。') }catch{ alert('沒有成功，等一下再試。') } } }
       break }
+    case 'pushtest': pushTest(); break;
     case 'asknotif': try{ S.notif=await Notification.requestPermission() }catch{}
-      track('notif_response',Object.assign({status:S.notif==='granted'?'granted':S.notif==='denied'?'denied':'dismissed',user_total_moments:S.entries.length},devInfo())); render(); break;
+      track('notif_response',Object.assign({status:S.notif==='granted'?'granted':S.notif==='denied'?'denied':'dismissed',user_total_moments:S.entries.length},devInfo()));
+      if(S.notif==='granted') pushSubscribe(true).then(()=>{ ensureMoment().then(render) });
+      render(); break;
     case 'cap':{ const r=a.getBoundingClientRect(); openCap(d.theme||null,d.moment==='1',{x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}); break }
     case 'theme': S.cap.theme=d.k; S.cap.line=($('[data-line]')||{}).value||''; renderCap(); break;
     case 'capclose': closeCap(); break;
@@ -2569,7 +2641,7 @@ document.addEventListener('click',async ev=>{
     case 'sbverify': sbVerify(); break;
     case 'sbback': S.bk={step:'email',email:S.bk.email,msg:'',mode:'link'}; refreshBk(); break;
     case 'sbsync': syncAll(true); break;
-    case 'sbout':{ if(!confirm('登出之後，這支手機上的紀錄還在，但會暫停備份。要再備份時，到設定重新開啟。')) break; try{ await SB.client.auth.signOut({scope:'local'}) }catch{} SB.user=null; await setBackup(false); S.acctPop=false; refreshSide(); render(); break }
+    case 'sbout':{ if(!confirm('登出之後，這支手機上的紀錄還在，但會暫停備份。要再備份時，到設定重新開啟。')) break; await pushForget(); try{ await SB.client.auth.signOut({scope:'local'}) }catch{} SB.user=null; await setBackup(false); S.acctPop=false; refreshSide(); render(); break }
     case 'menu': if($('#side').classList.contains('open')) closeSide(); else openSide(); break;
     case 'sideclose': closeSide(); break;
     case 'setpage': goSetPage(d.p); break;
@@ -2581,6 +2653,7 @@ document.addEventListener('click',async ev=>{
     case 'acctswitch':{
       const pend=S.entries.filter(e=>e.sync!=='done').length;
       if(!confirm(`切換帳號會先登出，並清掉這支手機上的紀錄（雲端那份還在，之後登入這個帳號就能找回）。${pend?`\n還有 ${pend} 則沒有備份完成，清掉後就找不回來。`:''}\n確定要切換嗎？`)) break;
+      await pushForget();
       try{ await SB.client.auth.signOut({scope:'local'}) }catch{}
       SB.user=null; await clearLocalRecords();
       S.switching=true; S.bk={step:'email',email:'',msg:'',mode:'link'}; await setBackup(true);
@@ -2720,7 +2793,7 @@ window.addEventListener('resize',()=>{ clearTimeout(rsT); rsT=setTimeout(reBooth
 document.addEventListener('focusout',ev=>{ if(/INPUT|TEXTAREA/.test((ev.target||{}).tagName||'')) setTimeout(reBooth,350) });
 
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); S.installEvt=e; if(S.settings&&S.view==='today') render() });
-document.addEventListener('visibilitychange',async()=>{ if(!document.hidden){ trackOpen(); await camPermRead(); S.notif=window.Notification?Notification.permission:'unsupported'; S.dayKey=dkey(new Date()); await ensureMoment(); if(!S.cap) render() } });
+document.addEventListener('visibilitychange',async()=>{ if(!document.hidden){ trackOpen(); pushSubscribe(); if(momentDone()) clearMomentNote(); await camPermRead(); S.notif=window.Notification?Notification.permission:'unsupported'; S.dayKey=dkey(new Date()); await ensureMoment(); if(!S.cap) render() } });
 /* 每 20 秒檢查一次；只有「時刻狀態」或日期真的變了才重繪，不再整頁無謂重畫 */
 setInterval(async()=>{
   await tickMoment();
@@ -2730,7 +2803,7 @@ setInterval(async()=>{
 },20000);
 
 /* 新版上線時自動換：背景回來會檢查一次，新的 Service Worker 接手後重新載入（拍照中不打斷） */
-const APP_VER='v65';
+const APP_VER='v66';
 document.addEventListener('touchstart',()=>{},{passive:true});
 if('serviceWorker' in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloading=false, swReg=null;
@@ -2742,7 +2815,7 @@ load().then(async()=>{ await camPermRead(); SB.last=await kvGet('syncLast')||0; 
   if(S.settings&&S.settings.calm) fx.calm(true);
   /* 傾斜互動：iPhone 加到主畫面後每次打開都會重問「動作與方向」，而且 iPhone 上已經不用 WebGL，傾斜沒有效果 → iPhone 不開、不問 */
   if(S.settings&&S.settings.tilt&&!tiltNeedsAsk()) fx.tilt(true);
-  render({enter:true}); tickMoment(); trackOpen() });
+  render({enter:true}); tickMoment(); trackOpen(); setTimeout(()=>pushSubscribe(),2500) });
 </script>
 </body>
 </html>

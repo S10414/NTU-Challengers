@@ -1,4 +1,4 @@
-const CACHE = 'xianying-v65';
+const CACHE = 'xianying-v66';
 const ASSETS = [
   './', './index.html', './fx.js', './manifest.webmanifest',
   './vendor/gsap.min.js', './vendor/lenis.min.js', './vendor/lenis.css', './vendor/fraunces-600.woff2', './vendor/supabase.min.js', './supabase-config.js',
@@ -48,6 +48,9 @@ self.addEventListener('fetch', e => {
   );
 });
 
+// 台北日期：App 自己發的和伺服器推播用同一個 tag，同一天只會留一則、不會響兩次
+const taipeiDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+
 // 頁面在今天的時刻到來時呼叫
 self.addEventListener('message', e => {
   const d = e.data || {};
@@ -56,7 +59,7 @@ self.addEventListener('message', e => {
       body: '有兩分鐘。拍下你現在看到的。',
       icon: './icon-192.png',
       badge: './icon-192.png',
-      tag: 'moment-' + (d.day || ''),
+      tag: 'moment-' + (d.day || taipeiDay()),
       renotify: false,
       requireInteraction: false,
       data: { url: './' }
@@ -64,13 +67,13 @@ self.addEventListener('message', e => {
   }
 });
 
-// 之後若加伺服器推播，這裡已經接好
+// 伺服器推播（Edge Function push）：不帶內容，顯示固定文字
 self.addEventListener('push', e => {
   let p = { title: '現在。', body: '有兩分鐘。拍下你現在看到的。' };
   try { if (e.data) p = Object.assign(p, e.data.json()); } catch (_) {}
   e.waitUntil(self.registration.showNotification(p.title, {
     body: p.body, icon: './icon-192.png', badge: './icon-192.png',
-    tag: 'moment-push', data: { url: './' }
+    tag: 'moment-' + taipeiDay(), renotify: false, data: { url: './' }
   }));
 });
 

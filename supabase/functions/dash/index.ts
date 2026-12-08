@@ -3,7 +3,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "x-dash-key, content-type", "access-control-allow-methods": "POST, OPTIONS" };
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "x-dash-key, apikey, authorization, x-client-info, content-type", "access-control-allow-methods": "POST, OPTIONS" };
 const J = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
 
 async function same(a: string, b: string) {   // 比對密碼時不讓花費時間洩漏長短或內容
